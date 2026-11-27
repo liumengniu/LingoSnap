@@ -28,6 +28,22 @@ const state = {
   speaking: false,
 };
 
+/**
+ * 上报译卡实际高度，让主进程调整窗口尺寸。
+ * 否则固定高度的窗口会裁掉底部操作栏（复制/朗读/关闭按钮）。
+ */
+let resizeRaf = null;
+function reportHeight() {
+  if (resizeRaf) cancelAnimationFrame(resizeRaf);
+  resizeRaf = requestAnimationFrame(() => {
+    resizeRaf = null;
+    // 直接测量卡片元素：body 有 overflow:hidden，用 scrollHeight 不可靠
+    const rect = el.card.getBoundingClientRect();
+    const h = Math.ceil(rect.height);
+    if (h > 0) window.lingo.reportHeight(h);
+  });
+}
+
 async function init() {
   state.settings = await window.lingo.getSettings();
   state.targetLang = state.settings.targetLang;
@@ -40,6 +56,7 @@ async function init() {
     state.translated += delta;
     el.targetText.textContent = state.translated;
     el.targetText.scrollTop = el.targetText.scrollHeight;
+    reportHeight();
   });
 
   window.lingo.onDone(({ id, text, elapsedMs }) => {
@@ -51,6 +68,7 @@ async function init() {
     el.skeleton.hidden = true;
     el.copyBtn.disabled = false;
     el.speakBtn.disabled = false;
+    reportHeight();
   });
 
   window.lingo.onError(({ id, message, hint }) => {
@@ -62,6 +80,7 @@ async function init() {
     el.errorMsg.textContent = message;
     el.errorHint.textContent = hint || '';
     el.errorHint.hidden = !hint;
+    reportHeight();
   });
 
   el.copyBtn.addEventListener('click', copyTranslation);
@@ -71,6 +90,9 @@ async function init() {
   el.gotoSettingsBtn.addEventListener('click', () => window.lingo.openSettings());
   window.addEventListener('keydown', onKeyDown);
   el.card.addEventListener('mousedown', (e) => e.stopPropagation());
+
+  // 首次上报高度
+  reportHeight();
 }
 
 async function onNewContent(text) {
@@ -87,11 +109,15 @@ async function onNewContent(text) {
 
   if (!state.sourceText) {
     el.card.classList.add('visible');
+    reportHeight();
     return;
   }
 
   if (state.settings.autoTranslate) startTranslate();
-  else el.card.classList.add('visible');
+  else {
+    el.card.classList.add('visible');
+    reportHeight();
+  }
 }
 
 async function startTranslate() {
@@ -106,6 +132,7 @@ async function startTranslate() {
   el.copyBtn.disabled = true;
   el.speakBtn.disabled = true;
   el.card.classList.add('visible');
+  reportHeight();
 
   try {
     const { id } = await window.lingo.translate({
@@ -120,6 +147,7 @@ async function startTranslate() {
     el.errorBox.hidden = false;
     el.errorMsg.textContent = String((err && err.message) || err);
     el.errorHint.hidden = true;
+    reportHeight();
   }
 }
 

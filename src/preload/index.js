@@ -37,9 +37,21 @@ const api = {
   hidePopup: () => ipcRenderer.invoke(IPC.popupHide),
   openSettings: () => ipcRenderer.invoke(IPC.settingsOpen),
   getAppInfo: () => ipcRenderer.invoke(IPC.appInfo),
+  reportHeight: (height) => ipcRenderer.invoke(IPC.popupResize, height),
 
   // —— 译卡内容推送 ——
   onPopupContent: (cb) => subscribe(IPC.popupContent, cb),
+
+  // —— 本地模型 ——
+  listModels: () => ipcRenderer.invoke(IPC.modelList),
+  getModelCatalog: () => ipcRenderer.invoke(IPC.modelCatalog),
+  downloadModel: (id) => ipcRenderer.invoke(IPC.modelDownload, id),
+  cancelModelDownload: (id) => ipcRenderer.invoke(IPC.modelDownloadCancel, id),
+  onDownloadProgress: (cb) => subscribe(IPC.modelDownloadProgress, cb),
+  loadModel: (path) => ipcRenderer.invoke(IPC.modelLoad, path),
+  openModelFolder: () => ipcRenderer.invoke(IPC.modelOpenFolder),
+  pickModelFile: () => ipcRenderer.invoke(IPC.modelPickFile),
+  getEngineStatus: () => ipcRenderer.invoke(IPC.engineStatus),
 };
 
 contextBridge.exposeInMainWorld('lingo', api);

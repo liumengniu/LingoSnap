@@ -16,7 +16,7 @@ v1 只做一件事，但把它做到**体验优秀**（对标 Pot / 沉浸式翻
 |---|---|---|
 | 划词取词（鼠标拖选任意应用文本） | ✅ | 全局快捷键 + 托盘菜单 + 快捷键选中 |
 | 悬浮译卡（跟随光标/选区） | ✅ | 始终置顶、无边框、圆角、阴影 |
-| 翻译引擎（本地开源模型 HTTP API） | ✅ | OpenAI 兼容 `/v1/chat/completions` |
+| 翻译引擎（进程内本地推理） | ✅ | node-llama-cpp + Hy-MT2，无网络依赖 |
 | 自动检测源语言 → 目标语言 | ✅ | |
 | 复制译文 / 朗读（Web Speech API） | ✅ | |
 | 目标语言快捷切换（CN/EN/JP…） | ✅ | |
@@ -27,7 +27,7 @@ v1 只做一件事，但把它做到**体验优秀**（对标 Pot / 沉浸式翻
 | 托盘常驻 + 开机自启 | ✅ | |
 | **历史记录面板** | ✅ | 最近 50 条，可点击重译 |
 | **模型配置界面（设置页）** | ✅ | Base URL / 模型名 / API Key |
-| Ollama 本地直连（127.0.0.1:11434） | ✅ | 开箱即用，填模型名即可 |
+| 内置 Hy-MT2 模型（随安装包分发） | ✅ | 装完即用，零配置零成本 |
 | ~~PDF 划词~~ | ⛔ | PDF 需额外实现，v2 |
 | ~~取词历史云同步~~ | ⛔ | v2 |
 | ~~OCR 图片取词~~ | ⛔ | v2 |
@@ -48,7 +48,7 @@ v1 只做一件事，但把它做到**体验优秀**（对标 Pot / 沉浸式翻
 | 状态/配置 | 自研 `JsonStore` | 原子写入 JSON，零依赖（electron-store v12 为纯 ESM，CommonJS 下不可用） |
 | 窗口 | 原生 `BrowserWindow` + `BrowserView`/`WebContentsView` | 性能优于 Electron `remote` 模块 |
 | 渲染进程 | 纯 DOM + 手写 CSS（无框架） | v1 极简，零运行时依赖，秒开 |
-| 翻译 | OpenAI 兼容 HTTP API | Ollama / LM Studio / vLLM / llama.cpp server 全部兼容 |
+| 翻译 | 进程内 llama.cpp 推理 | 完全离线，文本不出本机，零 API 成本 |
 
 **为什么不用 `uiohook-napi` 等原生取词模块？**
 v1 采用 **全局快捷键 + 剪贴板** 组合取词：
@@ -97,7 +97,7 @@ v1 采用 **全局快捷键 + 剪贴板** 组合取词：
    ↓
 渲染进程 popup: 显示骨架屏 → invoke('translate')
    ↓
-主进程 Translator: POST {baseUrl}/chat/completions (流式 SSE)
+主进程 LocalEngine: node-llama-cpp 进程内推理（onTextChunk 流式）
    ↓
 主进程: 逐块 send('translate:chunk', delta) → 渲染进程实时追加
    ↓
@@ -145,7 +145,10 @@ LingoSnap/
 │   │   ├── index.js             # 应用入口、单例锁、生命周期
 │   │   ├── window.js            # 译卡窗口（置顶/无边框/透明）
 │   │   ├── popup-manager.js     # 译卡定位、显示/隐藏、复用
-│   │   ├── translator.js        # OpenAI 兼容流式客户端
+│   │   ├── translator.js        # 翻译编排（分段/错误处理）
+│   │   ├── local-engine.js     # 本地推理引擎（node-llama-cpp）
+│   │   ├── model-manager.js    # 模型查找（内置/用户/项目目录）
+│   │   ├── model-downloader.js # 模型下载（断点续传）
 │   │   ├── settings-store.js  # 设置读写
 │   │   ├── history.js         # 历史记录读写
 │   │   ├── tray.js              # 托盘菜单
@@ -243,43 +246,44 @@ LingoSnap/
 
 ## 7. 翻译服务设计
 
-### 支持的推理后端（OpenAI 兼容）
-| 后端 | Base URL 示例 | 说明 |
-|---|---|---|
-| Ollama | `http://127.0.0.1:11434/v1` | 推荐，开箱即用 |
-| LM Studio | `http://127.0.0.1:1234/v1` | |
-| llama.cpp `server` | `http://127.0.0.1:8080/v1` | |
-| vLLM | `http://127.0.0.1:8000/v1` | |
-| 自建/云端 | `https://.../v1` | 需 API Key |
+### 推理后端：本地 node-llama-cpp
 
-> 全部走 `POST {baseUrl}/chat/completions`，`stream: true`，SSE 解析。
+本项目**只支持本地推理**，不接入任何云端 API。
 
-### 请求格式
-```json
-{
-  "model": "qwen2.5:7b",
-  "stream": true,
-  "temperature": 0.3,
-  "messages": [
-    { "role": "system", "content": "You are a professional translator..." },
-    { "role": "user", "content": "Translate ... to Simplified Chinese..." }
-  ]
-}
+| 模型 | 大小 | 说明 |
+| --- | --- | --- |
+| Hy-MT2-1.8B-Q4_K_M | ~1.1GB | 默认，质量与体积平衡 |
+| Hy-MT2-1.8B-Q6_K | ~1.5GB | 质量更高 |
+| Hy-MT2-1.8B-Q8_0 | ~1.8GB | 最高质量 |
+
+模型随安装包分发于 `resources/models/`，用户也可在设置页下载或放入其他 GGUF 模型。
+
+推理在主进程内完成：`LlamaChatSession.prompt()` + `onTextChunk` 流式回调，
+`AbortSignal` 支持即时取消。
+
+### 提示词构造
+
+Hy-MT2 是混元专用翻译模型，对中文指令的遵循度明显优于英文模板：
+
+```
+将以下文本翻译为{target}，注意只需要输出翻译后的结果，不要额外解释：
+
+{原文}
 ```
 
-### 提示词策略
-- 系统提示词锁定角色：专业翻译，输出**仅译文**，无解释、无前言
-- 保留原文段落结构与换行
-- 若 `sourceLang === 'auto'`，追加「先判断源语言再翻译」
-- 长文本（>800 字符）自动切分：按段落 → 句子 → 分批翻译，每批带上下文提示
+要点：
+- 目标语言用中文名（`简体中文` / `英语`），不用语言码
+- 明确要求「只输出译文」，避免模型附加解释
+- 输出后做清洗：去引号包裹、去「译文：」前缀、去结尾说明性文字
+- 长文本（>1200 字符）自动切分：按段落 → 句子 → 硬切，每段独立翻译后拼接
 
 ### 健壮性
 | 情况 | 处理 |
 |---|---|
-| 后端未启动 | 显示友好错误 + 「检查模型服务」按钮 |
-| SSE 中断 | 保留已收到的部分 + 提示可重试 |
-| 请求超时 | 30s 超时，可重试 |
-| 空响应 | 显示「未获得翻译结果」 |
+| 模型未加载 | 自动加载；失败给出「去设置页检查模型文件」提示 |
+| 推理中断（取消） | 保留已生成部分，提示「翻译已取消」 |
+| 模型输出为空 | 回退显示原文，不显示空白 |
+| 模型加载失败 | 提示模型文件可能不完整，建议重新下载 |
 | 取消 | `AbortController` 立即中断 |
 
 ---
@@ -288,9 +292,7 @@ LingoSnap/
 
 | 键 | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `baseUrl` | string | `http://127.0.0.1:11434/v1` | OpenAI 兼容端点 |
-| `model` | string | `''` | 模型名，如 `qwen2.5:7b` |
-| `apiKey` | string | `''` | 可选 |
+| `modelPath` | string | `''` | 选中的 GGUF 模型文件路径 |
 | `sourceLang` | string | `'auto'` | `'auto'` 或具体语言码 |
 | `targetLang` | string | `'zh-CN'` | 目标语言 |
 | `autoTranslate` | boolean | `true` | 划词后是否自动翻译 |
@@ -382,15 +384,18 @@ LingoSnap/
 - **决策**：纯 DOM + 手写 CSS，零运行时依赖
 - **理由**：v1 UI 简单；减少依赖树与构建时间；包体积最小
 
-### ADR-003：翻译后端统一走 OpenAI 兼容协议
-- **决策**：只用 `POST {baseUrl}/chat/completions` + SSE
-- **理由**：一套代码适配 Ollama / LM Studio / vLLM / llama.cpp / 云端 API
-- **代价**：不支持非兼容的私有协议
+### ADR-003：翻译完全本地化，不接入云端 API
+- **决策**：用 `node-llama-cpp` 在主进程内直接跑 GGUF 模型，**不提供**任何云端 API 后端
+- **理由**：本地模型是本项目的核心差异化优势 —— 免费、离线、隐私安全；接云端会模糊定位
+- **代价**：用户需承担模型文件体积（约 1GB）与首次加载耗时（约数秒）
+- **模型**：内置腾讯混元 Hy-MT2 1.8B（Q4_K_M 量化），随安装包分发
+- **可替换**：设置页支持下载其他量化版本，或手动放入任意 GGUF 翻译模型
 
-### ADR-004：译卡不抢焦点
-- **决策**：`focusable: false` + `showInactive()`
-- **理由**：划词翻译是「旁路操作」，不应打断用户当前输入
-- **代价**：无法直接聚焦输入框翻
+### ADR-005：译卡高度由渲染进程驱动自适应
+- **决策**：渲染进程用 `getBoundingClientRect()` 测量卡片真实高度并上报，主进程据此 `setBounds`
+- **理由**：固定高度窗口会裁掉底部操作栏，导致关闭按钮不可见、译卡无法关闭
+- **代价**：多一次 IPC 往返（延迟 < 16ms，不影响体验）
+- **兜底**：`body { overflow: hidden }` + 卡片 `max-height` 双重限制，防止超长文本撑破窗口
 
 ### ADR-004：译卡不抢焦点
 - **决策**：`focusable: false` + `showInactive()`
@@ -429,7 +434,7 @@ LingoSnap/
 | 风险 | 影响 | 应对 |
 |---|---|---|
 | macOS 未签名 dmg 会被 Gatekeeper 拦 | 中 | dmg 内容含 README 说明；`gatekeeperAssess: false`；发布页写明手动放行步骤 |
-| Ollama 未安装 | 高 | 设置页顶部常驻「检测模型服务」按钮，一键测试连接 |
+| 模型文件缺失 | 高 | 设置页常驻「下载模型」入口，支持断点续传 |
 | 原生取词精度不足 | 中 | ADR-001 已备案；v2 升级 |
 | Electron 45 兼容性 | 低 | 用最新稳定版，CI 多平台矩阵验证 |
 | 包体积（含 Chromium） | 中 | 常规 ~90MB，可接受 |
@@ -441,12 +446,15 @@ LingoSnap/
 - [ ] Windows x64 / arm64 安装包可正常安装与运行
 - [ ] macOS arm64 dmg 可挂载并运行（未签名）
 - [x] 选中任意文本按快捷键 → 译卡在 200ms 内出现
-- [x] Ollama 配置后，流式译文 3s 内出现首字
+- [x] 本地模型加载完成后，流式译文 3s 内出现首字
 - [x] 可复制译文、可朗读、可一键切换目标语言并重译
 - [x] 设置持久化，重启后保留模型配置与语言偏好
 - [x] 错误态（后端未启动）有明确指引
 - [x] `npm run dist:win` 本地出包成功
 - [ ] GitHub Actions 推送后自动产出各平台安装包
+
+
+
 
 
 

@@ -53,6 +53,10 @@ jobs:
       - name: Generate icons
         run: npm run icons
 
+      # 下载翻译模型，随安装包分发（用户无需另行下载）
+      - name: Pull translation model
+        run: npm run model:pull
+
       - name: Build app
         run: npm run build
 
@@ -102,9 +106,19 @@ jobs:
             3. 或在「系统设置 → 隐私与安全性」中点击「仍要打开」
 
             ### 使用
-            1. 安装并配置任意 OpenAI 兼容的模型服务（推荐 [Ollama](https://ollama.com)）
+            1. 安装后直接使用 —— 翻译模型已随安装包分发，无需下载、无需配置 API Key
             2. 在任意应用中选中文字，按下 `Ctrl+Shift+D`（macOS 为 `Command+Shift+D`）
             3. 译卡将弹出并显示译文
+
+            ### 隐私与成本
+            - **完全离线**：所有翻译在用户本机通过 llama.cpp 运行，文本不会离开本机
+            - **零成本**：不调用任何云端 API，无需 API Key，无用量计费
+            - 内置模型：[腾讯混元 Hy-MT2 1.8B](https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF)（Q4_K_M 量化）
+            - 可在设置页切换到更高精度的量化版本，或手动放入其他 GGUF 模型
+
+            ### 硬件要求
+            - 最低：4GB 内存 · 推荐：8GB 内存 · 磁盘：约 2GB 可用空间
+            - 首次加载模型约需数秒，之后常驻内存即时响应
 
             ## License
             MIT

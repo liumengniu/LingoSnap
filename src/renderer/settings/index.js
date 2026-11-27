@@ -3,20 +3,21 @@ const { LANGUAGES } = require('../../shared/settings');
 const $ = (id) => document.getElementById(id);
 
 const el = {
-  baseUrl: $('baseUrl'),
-  model: $('model'),
-  apiKey: $('apiKey'),
-  testBtn: $('testBtn'),
-  testResult: $('testResult'),
   modelList: $('modelList'),
-  modelChips: $('modelChips'),
+  modelEmpty: $('modelEmpty'),
+  catalog: $('catalog'),
+  pickFileBtn: $('pickFileBtn'),
+  openFolderBtn: $('openFolderBtn'),
+  reloadModelsBtn: $('reloadModelsBtn'),
+  engineStatus: $('engineStatus'),
+  engineText: $('engineText'),
   targetLang: $('targetLang'),
   sourceLang: $('sourceLang'),
   theme: $('theme'),
   autoTranslate: $('autoTranslate'),
   floatOnTop: $('floatOnTop'),
   launchAtLogin: $('launchAtLogin'),
-  requestTimeoutMs: $('requestTimeoutMs'),
+  threads: $('threads'),
   hotkey: $('hotkey'),
   historyList: $('historyList'),
   historyEmpty: $('historyEmpty'),
@@ -28,6 +29,7 @@ const el = {
 
 let settings = null;
 let recording = false;
+const downloads = new Map();
 
 /** 保存设置（防抖）。 */
 let saveTimer = null;
@@ -51,7 +53,25 @@ async function init() {
   bindForm();
   bindHotkeyRecorder();
 
+  await loadModels();
+  await loadCatalog();
+  await refreshEngineStatus();
   await loadHistory();
+
+  window.lingo.onDownloadProgress(({ id, received, total, progress }) => {
+    const item = downloads.get(id);
+    if (!item) return;
+    item.bar.style.background =
+      `linear-gradient(90deg, var(--accent) ${progress}%, var(--bg-hover) ${progress}%)`;
+    item.text.textContent = `${progress}% · ${formatBytes(received)} / ${formatBytes(total)}`;
+  });
+}
+
+function formatBytes(bytes) {
+  if (!bytes) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  return `${(bytes / 1024 ** i).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
 }
 
 /** 填充语言下拉。 */
@@ -81,17 +101,157 @@ function fillLangs() {
 
 /** 用当前设置填充表单。 */
 function fillForm() {
-  el.baseUrl.value = settings.baseUrl;
-  el.model.value = settings.model;
-  el.apiKey.value = settings.apiKey;
   el.targetLang.value = settings.targetLang;
   el.sourceLang.value = settings.sourceLang;
   el.theme.value = settings.theme;
   el.autoTranslate.checked = settings.autoTranslate;
   el.floatOnTop.checked = settings.floatOnTop;
   el.launchAtLogin.checked = settings.launchAtLogin;
-  el.requestTimeoutMs.value = Math.round(settings.requestTimeoutMs / 1000);
+  el.threads.value = settings.threads;
   el.hotkey.value = settings.hotkey;
+}
+
+/** 加载本地模型列表。 */
+async function loadModels() {
+  const models = await window.lingo.listModels();
+  el.modelList.innerHTML = '';
+  el.modelEmpty.hidden = models.length > 0;
+
+  const current = settings.modelPath;
+
+  for (const m of models) {
+    const row = document.createElement('div');
+    row.className = 'model-row';
+    if (m.path === current) row.classList.add('active');
+
+    const info = document.createElement('div');
+    info.className = 'model-info';
+
+    const name = document.createElement('div');
+    name.className = 'model-name';
+    name.textContent = m.name;
+
+    const meta = document.createElement('div');
+    meta.className = 'model-meta';
+    meta.textContent = `${m.sizeText} · ${m.source === 'bundled' ? '内置' : '用户目录'}`;
+
+    info.appendChild(name);
+    info.appendChild(meta);
+
+    const tag = document.createElement('span');
+    tag.className = 'model-tag' + (m.source === 'bundled' ? ' bundled' : '');
+    tag.textContent = m.source === 'bundled' ? '内置' : '本地';
+
+    const use = document.createElement('button');
+    use.className = 'btn btn-sm' + (m.path === current ? ' btn-primary' : '');
+    use.textContent = m.path === current ? '使用中' : '使用';
+    use.addEventListener('click', async () => {
+      use.disabled = true;
+      use.textContent = '加载中…';
+      const res = await window.lingo.loadModel(m.path);
+      if (res.ok) {
+        toast('模型已加载');
+        settings.modelPath = res.path;
+        await loadModels();
+        await refreshEngineStatus();
+      } else {
+        toast('加载失败：' + res.error);
+        use.disabled = false;
+        use.textContent = '使用';
+      }
+    });
+
+    row.appendChild(info);
+    row.appendChild(tag);
+    row.appendChild(use);
+    el.modelList.appendChild(row);
+  }
+}
+
+/** 加载可下载模型目录。 */
+async function loadCatalog() {
+  const catalog = await window.lingo.getModelCatalog();
+  el.catalog.innerHTML = '';
+
+  for (const item of catalog) {
+    const card = document.createElement('div');
+    card.className = 'catalog-item';
+
+    const head = document.createElement('div');
+    head.className = 'catalog-head';
+
+    const name = document.createElement('div');
+    name.className = 'catalog-name';
+    name.textContent = item.name;
+
+    const size = document.createElement('span');
+    size.className = 'catalog-size';
+    size.textContent = item.sizeText;
+
+    head.appendChild(name);
+    head.appendChild(size);
+
+    const desc = document.createElement('div');
+    desc.className = 'catalog-desc';
+    desc.textContent = item.description;
+
+    const actions = document.createElement('div');
+    actions.className = 'catalog-actions';
+
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-sm';
+    btn.textContent = '下载';
+
+    const bar = document.createElement('div');
+    bar.className = 'dl-bar';
+    bar.style.background = 'var(--bg-hover)';
+
+    const text = document.createElement('div');
+    text.className = 'dl-text';
+
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      btn.textContent = '下载中…';
+      downloads.set(item.id, { bar, text });
+
+      const res = await window.lingo.downloadModel(item.id);
+      downloads.delete(item.id);
+
+      if (res.ok) {
+        toast('模型下载完成，已自动启用');
+        settings.modelPath = res.path;
+        await loadModels();
+        await refreshEngineStatus();
+      } else {
+        toast('下载失败：' + (res.error || '未知错误'));
+      }
+      btn.disabled = false;
+      btn.textContent = '下载';
+      bar.style.background = 'var(--bg-hover)';
+      text.textContent = '';
+    });
+
+    actions.appendChild(btn);
+    actions.appendChild(bar);
+    actions.appendChild(text);
+
+    card.appendChild(head);
+    card.appendChild(desc);
+    card.appendChild(actions);
+    el.catalog.appendChild(card);
+  }
+}
+
+/** 刷新引擎状态。 */
+async function refreshEngineStatus() {
+  const st = await window.lingo.getEngineStatus();
+  el.engineStatus.className = 'engine-status ' + st.state;
+  let text = st.message;
+  if (st.modelPath) {
+    const name = st.modelPath.split(/[\\/]/).pop();
+    text += ` · ${name}`;
+  }
+  el.engineText.textContent = text;
 }
 
 /** 标签页切换。 */
@@ -111,60 +271,35 @@ function bindTabs() {
 
 /** 表单事件绑定。 */
 function bindForm() {
-  el.baseUrl.addEventListener('input', () => save({ baseUrl: el.baseUrl.value.trim() }));
-  el.model.addEventListener('input', () => save({ model: el.model.value.trim() }));
-  el.apiKey.addEventListener('input', () => save({ apiKey: el.apiKey.value }));
   el.targetLang.addEventListener('change', () => save({ targetLang: el.targetLang.value }));
   el.sourceLang.addEventListener('change', () => save({ sourceLang: el.sourceLang.value }));
   el.theme.addEventListener('change', () => save({ theme: el.theme.value }));
   el.autoTranslate.addEventListener('change', () => save({ autoTranslate: el.autoTranslate.checked }));
   el.floatOnTop.addEventListener('change', () => save({ floatOnTop: el.floatOnTop.checked }));
   el.launchAtLogin.addEventListener('change', () => save({ launchAtLogin: el.launchAtLogin.checked }));
-  el.requestTimeoutMs.addEventListener('change', () =>
-    save({ requestTimeoutMs: Math.max(5, Number(el.requestTimeoutMs.value) || 30) * 1000 })
+  el.threads.addEventListener('change', () =>
+    save({ threads: Math.max(0, Number(el.threads.value) || 0) })
   );
 
-  el.testBtn.addEventListener('click', testConnection);
-  el.clearHistoryBtn.addEventListener('click', clearHistory);
-}
-
-/** 测试模型服务连接。 */
-async function testConnection() {
-  // 先同步保存当前输入
-  await window.lingo.setSettings({
-    baseUrl: el.baseUrl.value.trim(),
-    model: el.model.value.trim(),
-    apiKey: el.apiKey.value,
+  el.pickFileBtn.addEventListener('click', async () => {
+    const res = await window.lingo.pickModelFile();
+    if (res.ok) {
+      settings.modelPath = res.path;
+      toast('已选择模型：' + res.name);
+      await loadModels();
+      await refreshEngineStatus();
+    }
   });
 
-  el.testBtn.disabled = true;
-  el.testResult.className = 'test-result';
-  el.testResult.textContent = '测试中…';
+  el.openFolderBtn.addEventListener('click', () => window.lingo.openModelFolder());
+  el.reloadModelsBtn.addEventListener('click', async () => {
+    await loadModels();
+    await loadCatalog();
+    await refreshEngineStatus();
+    toast('已刷新');
+  });
 
-  const res = await window.lingo.testProvider();
-  el.testBtn.disabled = false;
-
-  el.testResult.className = 'test-result ' + (res.ok ? 'ok' : 'fail');
-  el.testResult.textContent = res.ok ? '✓ ' + res.message : '✗ ' + res.message;
-
-  if (res.models && res.models.length) {
-    el.modelList.hidden = false;
-    el.modelChips.innerHTML = '';
-    for (const m of res.models) {
-      const chip = document.createElement('button');
-      chip.className = 'model-chip';
-      chip.textContent = m;
-      chip.title = '点击使用此模型';
-      chip.addEventListener('click', () => {
-        el.model.value = m;
-        save({ model: m });
-        toast(`已选择模型 ${m}`);
-      });
-      el.modelChips.appendChild(chip);
-    }
-  } else {
-    el.modelList.hidden = true;
-  }
+  el.clearHistoryBtn.addEventListener('click', clearHistory);
 }
 
 /** 快捷键录制。 */
@@ -183,14 +318,13 @@ function bindHotkeyRecorder() {
     recording = false;
 
     const parts = [];
-    const mod = e.ctrlKey ? 'CommandOrControl' : e.metaKey ? 'CommandOrControl' : null;
+    const mod = e.ctrlKey || e.metaKey ? 'CommandOrControl' : null;
     if (mod) parts.push(mod);
     if (e.altKey) parts.push('Alt');
     if (e.shiftKey) parts.push('Shift');
 
     let key = e.key;
     if (['Control', 'Meta', 'Alt', 'Shift'].includes(key)) {
-      // 只按下修饰键 → 继续录制
       recording = true;
       el.hotkey.value = '按下组合键…';
       return;
@@ -201,7 +335,6 @@ function bindHotkeyRecorder() {
     parts.push(key);
     const accel = parts.join('+');
 
-    // 至少要有一个修饰键，避免与普通按键冲突
     if (!mod && !e.altKey && !e.shiftKey) {
       toast('快捷键需要包含 Ctrl / ⌘ / Alt / Shift');
       el.hotkey.value = settings.hotkey;
@@ -220,7 +353,6 @@ function bindHotkeyRecorder() {
     }
   });
 
-  // 点击即开始录制
   el.hotkey.addEventListener('click', () => {
     if (!recording) {
       recording = true;
@@ -294,7 +426,9 @@ function toast(msg) {
   toastTimer = setTimeout(() => {
     el.toast.classList.remove('show');
     setTimeout(() => (el.toast.hidden = true), 200);
-  }, 2000);
+  }, 2600);
 }
 
 init();
+
+

@@ -1,9 +1,9 @@
 ﻿# LingoSnap
 
-> 开源划词翻译桌面客户端 · 基于开源 AI 模型 · MIT License
+> 开源划词翻译桌面客户端 · **完全本地推理** · MIT License
 
-选中任意文本，一键弹出译卡。基于 **Electron 45** 构建，支持 Windows / macOS / Linux，
-通过 GitHub Actions 自动编译多平台安装包。
+选中任意文本，一键弹出译卡。**翻译全部在你的电脑上完成** —— 不联网、不需要 API Key、
+不按量计费，选中的文字永远不会离开本机。
 
 ![Electron](https://img.shields.io/badge/Electron-45-47848F?logo=electron&logoColor=9FE8BF)
 ![License](https://img.shields.io/badge/license-MIT-green)
@@ -11,11 +11,31 @@
 
 ---
 
+## 为什么是本地模型
+
+市面上划词翻译工具几乎清一色走云端 API —— 这意味着你要么付费，要么忍受上传隐私。
+
+LingoSnap 走另一条路：
+
+| | 云端 API 划词 | LingoSnap |
+| --- | --- | --- |
+| 费用 | 按量计费 / 订阅 | **完全免费** |
+| 隐私 | 选中文本上传服务器 | **文本不出本机** |
+| 网络 | 必须联网 | **完全离线可用** |
+| 速度 | 取决于网速与排队 | **本地推理，秒级响应** |
+
+模型基于 [腾讯混元 Hy-MT2 1.8B](https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF)（开源权重），
+通过 [node-llama-cpp](https://github.com/withcatai/node-llama-cpp) 在 CPU 上运行。
+翻译模型**随安装包一起分发**，装完即用，无需任何配置。
+
+---
+
 ## 功能
 
 - **划词取词** — 全局快捷键取词，译卡跟随鼠标弹出
-- **流式翻译** — SSE 逐字输出，实时看到译文
-- **模型自由** — 兼容所有 OpenAI 协议后端（Ollama / LM Studio / llama.cpp / vLLM / 云端 API）
+- **流式翻译** — 逐字输出，实时看到译文
+- **完全离线** — 内置 Hy-MT2 翻译模型，零 API、零成本、零隐私泄露
+- **模型可换** — 设置页可下载更高精度版本，或手动放入任意 GGUF 模型
 - **多语言** — 一键切换目标语言并即时重译
 - **朗读** — 基于 Web Speech API 的语音播报
 - **历史记录** — 最近 50 条翻译，随时回看与删除
@@ -24,48 +44,25 @@
 
 ## 快速开始
 
-### 1. 准备模型服务
-
-LingoSnap **不捆绑任何模型文件**，请自备一个推理后端。推荐 [Ollama](https://ollama.com)：
-
-```bash
-# 安装 Ollama 后，拉取一个开源翻译模型
-ollama pull qwen2.5:7b
-```
-
-其他可选后端：
-
-| 后端 | Base URL |
-| --- | --- |
-| Ollama | `http://127.0.0.1:11434/v1` |
-| LM Studio | `http://127.0.0.1:1234/v1` |
-| llama.cpp server | `http://127.0.0.1:8080/v1` |
-| vLLM | `http://127.0.0.1:8000/v1` |
-
-### 2. 从源码运行
+### 1. 从源码运行
 
 ```bash
 npm install
-npm run build     # esbuild 打包到 dist/
-npm start         # 启动 Electron
+npm run model:pull   # 下载翻译模型到 models/（约 1GB，CI 构建时会自动执行）
+npm run build        # esbuild 打包到 dist/
+npm start            # 启动 Electron
 ```
 
 开发模式（自动重建）：
 
 ```bash
-npm run dev       # 监听文件变化并重建
+npm run dev          # 监听文件变化并重建
 ```
 
-### 3. 配置
+> 模型文件不在 Git 仓库中（体积过大）。`npm run model:pull` 会从
+> Hugging Face 下载 `Hy-MT2-1.8B-Q4_K_M.gguf`；也可手动放入任意 `.gguf` 文件。
 
-首次启动会自动打开设置页：
-
-1. 填写 **Base URL**（如 `http://127.0.0.1:11434/v1`）
-2. 填写 **模型名称**（如 `qwen2.5:7b`）
-3. 点击 **测试连接** 确认连通（会列出可用模型，点击即可选用）
-4. 选择 **目标语言**，保存
-
-### 4. 使用
+### 2. 使用
 
 在任意应用中选中文字，按下 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>
 （macOS 为 <kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>），译卡即在鼠标位置弹出。
@@ -79,6 +76,26 @@ npm run dev       # 监听文件变化并重建
 
 > 快捷键可在设置页点击输入框后直接录制。
 
+### 3. 更换模型
+
+设置页 → **翻译模型**：
+
+- **已安装模型** — 列出内置与用户目录下的所有 GGUF 模型，点击「使用」即切换
+- **下载模型** — 提供 Hy-MT2 的 Q4_K_M / Q6_K / Q8_0 三个量化版本，支持断点续传
+- **选择本地文件 / 打开模型目录** — 可放入任意 GGUF 翻译模型
+
+模型查找优先级：**内置目录 → 用户数据目录 → 项目目录**。
+
+## 硬件要求
+
+| | 要求 |
+| --- | --- |
+| 最低 | 4GB 内存 · 2 核 CPU |
+| 推荐 | 8GB 内存 · 4 核 CPU |
+| 磁盘 | 约 2GB 可用空间（安装包 + 模型） |
+
+首次加载模型约需数秒（从磁盘读入内存），之后常驻内存，即时响应。
+
 ## 构建安装包
 
 ```bash
@@ -88,7 +105,7 @@ npm run dist:linux   # Linux AppImage
 npm run dist:all     # 当前平台全目标
 ```
 
-产物输出到 `release/`。
+产物输出到 `release/`。模型通过 `extraResources` 打包进 `resources/models/`。
 
 ### macOS 未签名说明
 
@@ -113,6 +130,8 @@ macOS 产物**不进行代码签名与公证**。首次打开时：
 - macOS x64 / ARM64（Apple Silicon）
 - Linux x64
 
+CI 会在打包前自动执行 `npm run model:pull`，因此**发布出去的安装包已内置模型**。
+
 发布只需：
 
 ```bash
@@ -124,7 +143,13 @@ git push origin v0.1.0
 
 ```
 src/
-├── main/        主进程：窗口、托盘、快捷键、翻译服务、IPC
+├── main/
+│   ├── index.js          主进程入口（托盘、快捷键、模型预加载）
+│   ├── local-engine.js   本地推理引擎（node-llama-cpp 封装）
+│   ├── model-manager.js  模型查找（内置/用户/项目目录）
+│   ├── model-downloader.js 模型下载（断点续传）
+│   ├── translator.js     翻译编排（长文本分段、错误处理）
+│   └── ...
 ├── preload/     受限 API 桥接（contextIsolation + sandbox）
 ├── renderer/
 │   ├── popup/   译卡悬浮窗
@@ -138,20 +163,19 @@ CSP 限制、所有 IPC 频道白名单化。
 ## 开发
 
 ```bash
-npm test          # 翻译服务集成测试（无需模型服务，内置 mock）
-npm run mock      # 启动本地 mock 模型服务（:11434）
+npm test          # 本地推理集成测试（需 models/ 下有模型文件）
+npm run test:ui   # 译卡 UI 测试（验证关闭按钮等交互）
 npm run icons     # 重新生成应用图标
+npm run model:pull  # 下载翻译模型
 ```
 
 ## 路线图
 
-- [x] v1：划词取词 + 流式译卡 + 设置页 + 历史记录
+- [x] v1：划词取词 + 流式译卡 + 本地模型 + 设置页 + 历史记录
 - [ ] v2：原生取词钩子（选中即弹，无需快捷键）
 - [ ] v2：PDF 划词、OCR 图片取词
-- [ ] v2：历史云同步、插件系统
-
-详细设计见 [docs/PLAN.md](docs/PLAN.md)。
+- [ ] v2：更多 GGUF 翻译模型适配与自动量化
 
 ## License
 
-[MIT](LICENSE) © LingoSnap Contributors
+MIT

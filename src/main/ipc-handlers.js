@@ -1,11 +1,14 @@
-const { ipcMain, clipboard, app } = require('electron');
+const { ipcMain, clipboard, app, dialog, shell } = require('electron');
 const { IPC } = require('../shared/ipc');
 const { settingsStore } = require('./settings-store');
 const { history } = require('./history');
 const { translate, testProvider, TranslateError } = require('./translator');
 const { popupManager } = require('./popup-manager');
 const { readSelectedText } = require('./picker');
-const { openSettingsWindow } = require('./tray');
+const { openSettingsWindow, getSettingsWindow } = require('./tray');
+const { localEngine } = require('./local-engine');
+const modelManager = require('./model-manager');
+const { downloadModel, cancelDownload, MODEL_CATALOG } = require('./model-downloader');
 
 /**
  * 主动取词并显示译卡。
@@ -97,6 +100,12 @@ function registerIpcHandlers(deps = {}) {
     return true;
   });
 
+  // 渲染进程上报译卡实际高度 → 主进程调整窗口尺寸（保证关闭按钮可见）
+  ipcMain.handle(IPC.popupResize, (_e, height) => {
+    popupManager.resizeToContent(Number(height) || 0);
+    return true;
+  });
+
   ipcMain.handle(IPC.settingsOpen, () => {
     openSettingsWindow();
     return true;
@@ -106,6 +115,86 @@ function registerIpcHandlers(deps = {}) {
     version: app.getVersion(),
     platform: process.platform,
     electron: process.versions.electron,
+    modelsDir: modelManager.bundledModelsDir(),
+    userModelsDir: modelManager.userModelsDir(),
+  }));
+
+  // —— 本地模型管理 ——
+
+  ipcMain.handle(IPC.modelList, () =>
+    modelManager.listModels().map((m) => ({
+      name: m.name,
+      path: m.path,
+      size: m.size,
+      sizeText: modelManager.formatBytes(m.size),
+      source: m.source,
+    }))
+  );
+
+  ipcMain.handle(IPC.modelCatalog, () =>
+    MODEL_CATALOG.map((m) => ({
+      id: m.id,
+      name: m.name,
+      file: m.file,
+      size: m.size,
+      sizeText: modelManager.formatBytes(m.size),
+      description: m.description,
+    }))
+  );
+
+  ipcMain.handle(IPC.modelDownload, async (_e, id) => {
+    const win = getSettingsWindow();
+    try {
+      const result = await downloadModel(id, (progress) => {
+        win?.webContents.send(IPC.modelDownloadProgress, { id, ...progress });
+      });
+      // 下载完成后自动选用该模型
+      const next = settingsStore.set({ modelPath: result.path });
+      deps.onSettingsChanged?.(next);
+      return { ok: true, ...result };
+    } catch (err) {
+      return { ok: false, error: String(err?.message ?? err) };
+    }
+  });
+
+  ipcMain.handle(IPC.modelDownloadCancel, (_e, id) => cancelDownload(id));
+
+  ipcMain.handle(IPC.modelLoad, async (_e, modelPath) => {
+    const target = modelPath || settingsStore.get().modelPath;
+    try {
+      const res = await localEngine.load(target);
+      const next = settingsStore.set({ modelPath: res.path });
+      deps.onSettingsChanged?.(next);
+      return { ok: true, ...res };
+    } catch (err) {
+      return { ok: false, error: String(err?.message ?? err) };
+    }
+  });
+
+  ipcMain.handle(IPC.modelOpenFolder, () => {
+    const dir = modelManager.ensureUserModelsDir();
+    shell.openPath(dir);
+    return { ok: true, dir };
+  });
+
+  ipcMain.handle(IPC.modelPickFile, async () => {
+    const win = getSettingsWindow();
+    const res = await dialog.showOpenDialog(win, {
+      title: '选择 GGUF 模型文件',
+      defaultPath: modelManager.userModelsDir(),
+      filters: [{ name: 'GGUF 模型', extensions: ['gguf'] }],
+      properties: ['openFile'],
+    });
+    if (res.canceled || !res.filePaths.length) return { ok: false, canceled: true };
+    const filePath = res.filePaths[0];
+    const next = settingsStore.set({ modelPath: filePath });
+    deps.onSettingsChanged?.(next);
+    return { ok: true, path: filePath, name: filePath.split(/[\\/]/).pop() };
+  });
+
+  ipcMain.handle(IPC.engineStatus, () => ({
+    ...localEngine.status,
+    modelPath: localEngine.modelPath,
   }));
 }
 

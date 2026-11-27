@@ -1,4 +1,4 @@
-appId: org.lingosnap.app
+﻿appId: org.lingosnap.app
 productName: LingoSnap
 copyright: Copyright © 2026 LingoSnap Contributors
 
@@ -11,8 +11,19 @@ files:
   - package.json
   - "!**/*.map"
 
+# 模型文件随安装包分发（放在 resources/models）
+extraResources:
+  - from: models
+    to: models
+    filter:
+      - "**/*.gguf"
+
 asar: true
-npmRebuild: false
+npmRebuild: true
+# node-llama-cpp 含原生 .node/.dll，必须解包
+asarUnpack:
+  - node_modules/node-llama-cpp/**
+  - node_modules/@node-llama-cpp/**
 buildDependenciesFromSource: false
 compression: maximum
 removePackageScripts: true
@@ -81,3 +92,4 @@ publish:
   owner: your-name
   repo: LingoSnap
   releaseType: release
+

@@ -19,7 +19,7 @@ const shared = {
   format: 'cjs',
   sourcemap: !isProd,
   minify: isProd,
-  external: ['electron'],
+  external: ['electron', 'node-llama-cpp', '@node-llama-cpp/*'],
   logLevel: 'info',
   define: {
     'process.env.NODE_ENV': JSON.stringify(isProd ? 'production' : 'development'),
@@ -80,3 +80,4 @@ if (watch) {
   copyStatic();
   console.log('[build] done');
 }
+

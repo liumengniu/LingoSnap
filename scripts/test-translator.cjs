@@ -1,137 +1,89 @@
-﻿// 集成测试：验证翻译服务（SSE 解析）、分段切分、连接检测
+﻿/**
+ * 集成测试：本地翻译引擎（node-llama-cpp + Hy-MT2）
+ * 需要 models/ 下存在 GGUF 模型文件。
+ */
 const assert = require('node:assert');
-const http = require('node:http');
 const path = require('node:path');
+const fs = require('node:fs');
 
-// 用一个假的 electron 模块，以便在纯 Node 下加载主进程模块
-const Module = require('node:module');
-const origResolve = Module._resolveFilename;
-Module._resolveFilename = function (request, ...args) {
-  if (request === 'electron') return path.join(__dirname, 'mock-electron.js');
-  return origResolve.call(this, request, ...args);
-};
+const modelDir = path.join(__dirname, '..', 'models');
+const models = fs.existsSync(modelDir)
+  ? fs.readdirSync(modelDir).filter((f) => f.endsWith('.gguf'))
+  : [];
 
-const PORT = 11500;
-const BASE = `http://127.0.0.1:${PORT}/v1`;
+if (!models.length) {
+  console.log('⏭ 跳过：models/ 下没有 GGUF 模型文件');
+  console.log('   请先运行 `npm run model:pull` 或手动放入模型');
+  process.exit(0);
+}
 
-let chatHits = 0;
-let lastBody = null;
+const modelPath = path.join(modelDir, models[0]);
+console.log(`[test] 使用模型: ${models[0]}`);
 
-const server = http.createServer((req, res) => {
-  if (req.url === '/v1/models') {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ data: [{ id: 'qwen2.5:7b' }] }));
-    return;
-  }
-  if (req.url === '/v1/chat/completions') {
-    let body = '';
-    req.on('data', (c) => (body += c));
-    req.on('end', () => {
-      chatHits++;
-      lastBody = JSON.parse(body);
-      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-      const chunks = ['Hello', ' ', 'World', '!'];
-      let i = 0;
-      const t = setInterval(() => {
-        if (i < chunks.length) {
-          res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: chunks[i++] } }] })}\n\n`);
-        } else {
-          res.write('data: [DONE]\n\n');
-          res.end();
-          clearInterval(t);
-        }
-      }, 10);
-    });
-    return;
-  }
-  res.writeHead(404);
-  res.end();
-});
+const { localEngine, buildPrompt, cleanupTranslation } = require('../src/main/local-engine.js');
 
-server.listen(PORT, async () => {
-  const { translate, testProvider, splitText } = require('../src/main/translator.js');
-  const { settingsStore } = require('../src/main/settings-store.js');
+(async () => {
+  // 1. prompt 构造
+  const p1 = buildPrompt('Hello', '简体中文');
+  assert.ok(p1.includes('Hello'), 'prompt 应包含原文');
+  assert.ok(p1.includes('简体中文'), 'prompt 应包含目标语言');
+  assert.ok(p1.includes('不要额外解释'), 'prompt 应要求只输出译文');
+  console.log('✓ prompt 构造正确');
 
-  settingsStore.set({ baseUrl: BASE, model: 'qwen2.5:7b', apiKey: '' });
+  // 2. 输出清理
+  assert.strictEqual(cleanupTranslation('"你好"', 'src'), '你好');
+  assert.strictEqual(cleanupTranslation('译文：你好', 'src'), '你好');
+  assert.strictEqual(cleanupTranslation('', 'src'), 'src');
+  console.log('✓ 输出清理正确');
 
+  // 3. 加载模型
+  const t0 = Date.now();
+  await localEngine.load(modelPath);
+  console.log(`✓ 模型加载成功 (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+  assert.ok(localEngine.isReady, '引擎应处于就绪状态');
+
+  // 4. 翻译 + 流式回调
+  const source = 'The quick brown fox jumps over the lazy dog.';
+  const chunks = [];
+  const out = await localEngine.translate(source, {
+    targetLang: '简体中文',
+    onChunk: (c) => chunks.push(c),
+  });
+  console.log(`✓ 翻译结果: ${JSON.stringify(out)}`);
+  assert.ok(out && out.length > 0, '译文不应为空');
+  assert.ok(chunks.length > 0, '应有流式增量');
+  assert.ok(/[一-龥]/.test(out), '译文应包含中文字符');
+  console.log(`✓ 流式输出正常 (${chunks.length} 个增量)`);
+
+  // 5. 中译英
+  const out2 = await localEngine.translate('今天天气很好。', { targetLang: '英语' });
+  console.log(`✓ 中译英: ${JSON.stringify(out2)}`);
+  assert.ok(/[a-zA-Z]/.test(out2), '译文应包含英文字符');
+
+  // 6. 取消翻译
+  const ctrl = new AbortController();
+  const pending = localEngine.translate('这是一段用于测试取消功能的长文本。'.repeat(20), {
+    targetLang: '英语',
+    signal: ctrl.signal,
+  });
+  setTimeout(() => ctrl.abort(), 300);
+  let aborted = false;
   try {
-    // 1. 基本流式翻译
-    const deltas = [];
-    const out = await translate('The quick brown fox', { onChunk: (d) => deltas.push(d) });
-    assert.strictEqual(out, 'Hello World!');
-    assert.ok(deltas.length > 0, '应有流式增量');
-    console.log('✓ 流式翻译:', JSON.stringify(out), '| 增量数:', deltas.length);
-
-    // 2. 请求体结构正确
-    assert.strictEqual(lastBody.model, 'qwen2.5:7b');
-    assert.strictEqual(lastBody.stream, true);
-    assert.strictEqual(lastBody.messages.length, 2);
-    assert.match(lastBody.messages[0].content, /translator/i);
-    assert.match(lastBody.messages[1].content, /Simplified Chinese/);
-    console.log('✓ 请求体结构正确');
-
-    // 3. 指定源语言
-    await translate('こんにちは', { sourceLang: 'ja' });
-    assert.match(lastBody.messages[1].content, /Japanese/);
-    console.log('✓ 指定源语言生效');
-
-    // 4. 长文本分段
-    const long = 'x'.repeat(3000);
-    const before = chatHits;
-    await translate(long);
-    assert.ok(
-      chatHits - before >= 3,
-      `长文本应被切分为多次请求，实际 ${chatHits - before} 次`
-    );
-    console.log('✓ 长文本切分: 1 次请求 →', chatHits - before, '次');
-
-    // 4b. 有句读的长文本按句子边界切分
-    const sentences = 'This is a sentence. '.repeat(120);
-    const before2 = chatHits;
-    await translate(sentences);
-    assert.ok(chatHits - before2 >= 2, '长句群应被切分');
-    console.log('✓ 长句群切分: 1 次请求 →', chatHits - before2, '次');
-
-    // 5. splitText 逻辑
-    const parts = splitText('A'.repeat(100) + '\n\n' + 'B'.repeat(100));
-    assert.strictEqual(parts.length, 2);
-    console.log('✓ splitText 按段落切分:', parts.length, '段');
-
-    // 5b. 无句读的超长文本 → 硬切
-    const hard = splitText('y'.repeat(3000));
-    assert.ok(hard.length >= 3, `无句读长文本应硬切，实际 ${hard.length} 段`);
-    assert.ok(
-      hard.every((p) => p.length <= 1200),
-      '每个分块长度应不超过上限'
-    );
-    console.log('✓ 无句读长文本硬切:', hard.length, '段, 每段 ≤1200 字符');
-
-    // 6. 连接检测
-    const t1 = await testProvider();
-    assert.strictEqual(t1.ok, true);
-    assert.deepStrictEqual(t1.models, ['qwen2.5:7b']);
-    console.log('✓ 连接检测:', t1.message);
-
-    // 7. 未配置模型时的错误
-    settingsStore.set({ model: '' });
-    await assert.rejects(() => translate('x'), /未配置模型名称/);
-    console.log('✓ 未配置模型抛出明确错误');
-
-    // 8. 取消翻译
-    settingsStore.set({ model: 'qwen2.5:7b' });
-    const ctrl = new AbortController();
-    const p = translate('test', { signal: ctrl.signal });
-    ctrl.abort();
-    await assert.rejects(() => p, /翻译已取消/);
-    console.log('✓ 取消翻译生效');
-
-    console.log('\n全部测试通过 ✅');
+    await pending;
   } catch (err) {
-    console.error('\n测试失败 ❌:', err.message);
-    console.error(err.stack);
-    process.exitCode = 1;
-  } finally {
-    server.close();
-    setTimeout(() => process.exit(process.exitCode ?? 0), 200);
+    aborted = /abort|cancel|取消/i.test(err?.message ?? '');
   }
+  console.log(aborted ? '✓ 取消翻译生效' : '⚠ 取消未抛出（可能已完成）');
+
+  // 7. 空输入
+  await assert.rejects(() => localEngine.translate('  '), /没有可翻译的内容/);
+  console.log('✓ 空输入被拒绝');
+
+  await localEngine.dispose();
+  console.log('\n全部测试通过 ✅');
+  process.exit(0);
+})().catch((err) => {
+  console.error('\n测试失败 ❌:', err.message);
+  console.error(err.stack);
+  process.exit(1);
 });

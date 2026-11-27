@@ -5,7 +5,7 @@ const PRELOAD = path.join(__dirname, '../preload/index.js');
 const POPUP_HTML = path.join(__dirname, '../renderer/popup/index.html');
 
 const POPUP_WIDTH = 400;
-const POPUP_MAX_HEIGHT = 460;
+const POPUP_MAX_HEIGHT = 452;
 
 /**
  * 创建译卡窗口。
