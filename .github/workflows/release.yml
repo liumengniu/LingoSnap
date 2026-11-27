@@ -1,0 +1,112 @@
+﻿name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要发布的 tag（如 v0.1.0）"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows (x64)
+            os: windows-latest
+            args: --win --x64
+          - label: Windows (arm64)
+            os: windows-latest
+            args: --win --arm64
+          - label: macOS (arm64)
+            os: macos-latest
+            args: --mac --arm64
+          - label: macOS (x64)
+            os: macos-latest
+            args: --mac --x64
+          - label: Linux (x64)
+            os: ubuntu-latest
+            args: --linux --x64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate icons
+        run: npm run icons
+
+      - name: Build app
+        run: npm run build
+
+      - name: Publish to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # 完全跳过 macOS 代码签名与公证
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          CSC_LINK: ""
+          CSC_KEY_PASSWORD: ""
+        run: npx electron-builder --config electron-builder.yml ${{ matrix.args }} --publish always
+
+  create-release:
+    name: Create Release
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create draft release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: LingoSnap ${{ github.event.inputs.tag || github.ref_name }}
+          body: |
+            ## LingoSnap ${{ github.event.inputs.tag || github.ref_name }}
+
+            开源划词翻译客户端 · 基于开源 AI 模型。
+
+            ### 下载
+            | 平台 | 文件 |
+            | --- | --- |
+            | Windows x64 | `LingoSnap-*-x64-setup.exe` |
+            | Windows ARM64 | `LingoSnap-*-arm64-setup.exe` |
+            | macOS Apple Silicon | `LingoSnap-*-arm64.dmg` / `.zip` |
+            | macOS Intel | `LingoSnap-*-x64.dmg` / `.zip` |
+            | Linux | `LingoSnap-*.AppImage` |
+
+            ### macOS 安装提示
+            macOS 版本**未进行代码签名与公证**。首次打开时：
+            1. 右键点击 `.app` 或 `.dmg` → 选择「打开」
+            2. 在弹出的对话框中点击「打开」
+            3. 或在「系统设置 → 隐私与安全性」中点击「仍要打开」
+
+            ### 使用
+            1. 安装并配置任意 OpenAI 兼容的模型服务（推荐 [Ollama](https://ollama.com)）
+            2. 在任意应用中选中文字，按下 `Ctrl+Shift+D`（macOS 为 `Command+Shift+D`）
+            3. 译卡将弹出并显示译文
+
+            ## License
+            MIT
+          draft: true
+          files: artifacts/*

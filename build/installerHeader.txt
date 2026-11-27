@@ -1,0 +1,5 @@
+# LingoSnap
+
+Open-source desktop word-selection translator built with Electron and open-weight LLMs.
+
+MIT License.

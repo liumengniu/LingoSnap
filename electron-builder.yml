@@ -1,0 +1,83 @@
+appId: org.lingosnap.app
+productName: LingoSnap
+copyright: Copyright © 2026 LingoSnap Contributors
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist/**/*
+  - package.json
+  - "!**/*.map"
+
+asar: true
+npmRebuild: false
+buildDependenciesFromSource: false
+compression: maximum
+removePackageScripts: true
+electronDownload:
+  mirror: https://npmmirror.com/mirrors/electron/
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+        - arm64
+  artifactName: ${productName}-${version}-${arch}-setup.${ext}
+  icon: build/icon.png
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  allowElevation: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: LingoSnap
+  deleteAppDataOnUninstall: false
+  differentialPackage: false
+
+mac:
+  target:
+    - target: dmg
+      arch:
+        - x64
+        - arm64
+    - target: zip
+      arch:
+        - x64
+        - arm64
+  artifactName: ${productName}-${version}-${arch}.${ext}
+  icon: build/icon.png
+  category: public.app-category.productivity
+  # 完全跳过签名与公证
+  identity: null
+  notarize: false
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  entitlements: null
+  entitlementsInherit: null
+
+dmg:
+  sign: false
+  contents:
+    - x: 130
+      y: 220
+      type: file
+    - x: 410
+      y: 220
+      type: link
+      path: /Applications
+
+linux:
+  target:
+    - AppImage
+  category: Utility
+
+publish:
+  provider: github
+  owner: your-name
+  repo: LingoSnap
+  releaseType: release

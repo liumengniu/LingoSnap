@@ -1,0 +1,426 @@
+﻿# LingoSnap — 开发计划 (v1)
+
+> 开源划词翻译桌面客户端 · Electron 45 · MIT License
+
+---
+
+## 1. 产品目标 (v1)
+
+一句话：**选中任意文本 → 自动弹出译文字幕卡 → 一键复制/朗读/切换语言。**
+
+v1 只做一件事，但把它做到**体验优秀**（对标 Pot / 沉浸式翻译 / Bob）。
+
+### v1 功能范围（✅ 做 / ⛔ 不做）
+
+| 功能 | v1 | 说明 |
+|---|---|---|
+| 划词取词（鼠标拖选任意应用文本） | ✅ | 全局快捷键 + 托盘菜单 + 快捷键选中 |
+| 悬浮译卡（跟随光标/选区） | ✅ | 始终置顶、无边框、圆角、阴影 |
+| 翻译引擎（本地开源模型 HTTP API） | ✅ | OpenAI 兼容 `/v1/chat/completions` |
+| 自动检测源语言 → 目标语言 | ✅ | |
+| 复制译文 / 朗读（Web Speech API） | ✅ | |
+| 目标语言快捷切换（CN/EN/JP…） | ✅ | |
+| 划词后自动翻译（可开关） | ✅ | |
+| 记住上次目标语言 | ✅ | |
+| 快捷键自定义 | ✅ | |
+| 深色 / 浅色主题跟随系统 | ✅ | |
+| 托盘常驻 + 开机自启 | ✅ | |
+| **历史记录面板** | ✅ | 最近 50 条，可点击重译 |
+| **模型配置界面（设置页）** | ✅ | Base URL / 模型名 / API Key |
+| Ollama 本地直连（127.0.0.1:11434） | ✅ | 开箱即用，填模型名即可 |
+| ~~PDF 划词~~ | ⛔ | PDF 需额外实现，v2 |
+| ~~取词历史云同步~~ | ⛔ | v2 |
+| ~~OCR 图片取词~~ | ⛔ | v2 |
+| ~~插件系统~~ | ⛔ | v2 |
+| ~~自动播放朗读~~ | ⛔ | v2 |
+| ~~多窗口/多文档~~ | ⛔ | v2 |
+
+---
+
+## 2. 技术选型
+
+| 层 | 选型 | 理由 |
+|---|---|---|
+| 运行时 | **Electron 45.5.0** | 最新稳定版（V45+），满足要求 |
+| 打包 | **electron-builder 26.x** | Windows NSIS + macOS DMG/ZIP，跳过签名与公证 |
+| 语言 | **JavaScript (ES2022)** | 零编译步骤，贡献者无需配置构建链 |
+| 打包工具 | **esbuild** | 比 webpack 快 20x，配置极简 |
+| 状态/配置 | 自研 `JsonStore` | 原子写入 JSON，零依赖（electron-store v12 为纯 ESM，CommonJS 下不可用） |
+| 窗口 | 原生 `BrowserWindow` + `BrowserView`/`WebContentsView` | 性能优于 Electron `remote` 模块 |
+| 渲染进程 | 纯 DOM + 手写 CSS（无框架） | v1 极简，零运行时依赖，秒开 |
+| 翻译 | OpenAI 兼容 HTTP API | Ollama / LM Studio / vLLM / llama.cpp server 全部兼容 |
+
+**为什么不用 `uiohook-napi` 等原生取词模块？**
+v1 采用 **全局快捷键 + 剪贴板** 组合取词：
+- 用户按住快捷键 → 复制选区 → 松开 → 弹出译卡
+- 零原生依赖，跨平台零编译，GitHub Actions 可直接构建
+- v2 再考虑接入原生取词库（`uiohook-napi` / `text-selection-hook`）
+
+> 该取舍已在下方「架构决策记录」中登记。
+
+---
+
+## 3. 架构设计
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│                        主进程 (main)                          │
+│  ┌────────────────┐  ┌────────────────┐  ┌────────────────┐  │
+│  │ IPC 路由        │  │ 译卡窗口管理   │  │ 翻译服务       │  │
+│  │ (typed channel)│  │ (PopupManager) │  │ (Translator)   │  │
+│  └────────────────┘  └────────────────┘  └────────────────┘  │
+│  ┌────────────────┐  ┌────────────────┐  ┌────────────────┐  │
+│  │ 设置存储        │  │ 托盘 & 自动启动 │  │ 全局快捷键     │  │
+│  │ (JsonStore)  │  │ (TrayManager)  │  │ (GlobalShortcut)│ │
+│  └────────────────┘  └────────────────┘  └────────────────┘  │
+└──────────────────────────────────────────────────────────────┘
+                    ▲ IPC invoke/send
+┌──────────────────────────────────────────────────────────────┐
+│                      渲染进程 (renderer)                      │
+│  ┌────────────────────────┐  ┌──────────────────────────┐    │
+│  │ popup/index.js          │  │ settings/index.js        │    │
+│  │ 译卡：原文/译文/操作栏   │  │ 设置页：模型/快捷键/历史  │    │
+│  └────────────────────────┘  └──────────────────────────┘    │
+└──────────────────────────────────────────────────────────────┘
+```
+
+### 3.1 关键数据流：划词 → 翻译
+
+```
+用户拖选文本
+   ↓
+全局快捷键 (Ctrl+Shift+D / Cmd+Shift+D)  ──或── 托盘菜单「翻译选中内容」
+   ↓
+主进程: clipboard.readText()  →  归一化 + 去噪
+   ↓
+主进程: PopupManager.show(text, rect)   ← 定位到鼠标/选区附近
+   ↓
+渲染进程 popup: 显示骨架屏 → invoke('translate')
+   ↓
+主进程 Translator: POST {baseUrl}/chat/completions (流式 SSE)
+   ↓
+主进程: 逐块 send('translate:chunk', delta) → 渲染进程实时追加
+   ↓
+渲染进程: 完成 → 渲染译文 + 启用「复制 / 朗读 / 换语言」按钮
+   ↓
+主进程: 写入历史 (JsonStore)
+```
+
+### 3.2 进程职责划分
+
+**主进程**（`src/main/`）负责一切敏感/系统能力：
+- 窗口生命周期、托盘、全局快捷键、剪贴板、磁盘读写、HTTP 请求
+- 全局单例锁
+
+**预加载**（`src/preload/`）暴露**最小可信 API**：
+- `contextIsolation: true` + `sandbox: true` + `nodeIntegration: false`
+- 仅暴露 `translate()`、`onChunk()`、`copy()`、`speak()` 等白名单方法
+- 所有 IPC 频道名集中定义在 `src/shared/ipc.js`
+
+**渲染进程**（`src/renderer/`）纯展示：
+- 无 Node 访问、无远程代码加载
+- `will-navigate` / `setWindowOpenHandler` 全部拦截阻止
+
+---
+
+## 4. 目录结构
+
+```
+LingoSnap/
+├── .github/workflows/           # GitHub Actions 自动化编译
+│   ├── build.yml                # 多平台矩阵构建 + 上传 Release
+│   └── release.yml              # tag 触发 → 正式发布
+├── build/                       # 图标与安装器资源（生成）
+│   ├── icon.png / icon.ico
+│   └── installerHeader.txt
+├── scripts/
+│   ├── build.mjs                # esbuild 打包（已存在，待扩展）
+│   └── gen-icons.mjs            # 图标生成（已存在）
+├── src/
+│   ├── shared/                # 主/预加载/渲染 共用常量与默认值
+│   │   ├── ipc.js              # IPC 频道白名单
+│   │   ├── settings.js         # 默认设置 + 语言表 + 校验
+│   │   └── settings.js          # 默认设置 + 校验
+│   ├── main/
+│   │   ├── index.js             # 应用入口、单例锁、生命周期
+│   │   ├── window.js            # 译卡窗口（置顶/无边框/透明）
+│   │   ├── popup-manager.js     # 译卡定位、显示/隐藏、复用
+│   │   ├── translator.js        # OpenAI 兼容流式客户端
+│   │   ├── settings-store.js  # 设置读写
+│   │   ├── history.js         # 历史记录读写
+│   │   ├── tray.js              # 托盘菜单
+│   │   ├── shortcuts.js         # 全局快捷键注册
+│   │   ├── menu.js              # 应用菜单
+│   │   └── ipc-handlers.js      # IPC 处理中枢
+│   ├── preload/
+│   │   └── index.js             # contextBridge 安全 API
+│   ├── renderer/
+│   │   ├── popup/               # 译卡 UI
+│   │   │   ├── index.html
+│   │   │   ├── index.js
+│   │   │   └── popup.css
+│   │   ├── settings/            # 设置页 UI
+│   │   │   ├── index.html
+│   │   │   ├── index.js
+│   │   │   └── settings.css
+│   │   └── shared.css           # 主题变量与基础样式
+├── electron-builder.yml         # 打包配置（已存在，待校准）
+├── package.json
+├── ├── LICENSE                     # MIT（已存在）
+└── README.md
+```
+
+---
+
+## 5. IPC 契约（白名单）
+
+所有 IPC 频道集中于 `src/shared/ipc.js`，主进程与预加载共用。
+
+```
+主进程 → 渲染进程 (send)
+  translate:chunk      { id, delta }          流式增量
+  translate:done       { id, fullText, elapsed }
+  translate:error      { id, message }
+  popup:hide           {}
+
+渲染进程 → 主进程 (invoke)
+  translate:start      { text, targetLang, sourceLang? } → { id }
+  translate:cancel    { id }
+  settings:get        → Settings
+  settings:set        { patch } → Settings
+  history:list        → HistoryEntry[]
+  history:clear       → void
+  history:remove      { id } → void
+  clipboard:write     { text } → void
+  shell:openExternal  { url } → void
+  app:getInfo         → { version, platform }
+```
+
+**安全红线**：`contextIsolation: true`、`sandbox: true`、`nodeIntegration: false`、禁 `remote`、禁 `webSecurity: false`。
+
+---
+
+## 6. 译卡 UI 规格（对标 Pot / 沉浸式翻译）
+
+### 布局
+```
+┌────────────────────────────────────────────┐
+│ ▍原文（保留换行，选区高亮灰底）              │
+│  The quick brown fox jumps over the lazy…    │
+├────────────────────────────────────────────┤
+│ ▍译文（流式追加，浅色/深色自适应）           │
+│  敏捷的棕色狐狸跳过了懒狗。                  │
+├────────────────────────────────────────────┤
+│ [复制] [🔊朗读] [换语言▾] [历史] [✕关闭]      │  ← 底部操作栏
+└────────────────────────────────────────────┘
+```
+
+### 交互细节
+| 细节 | 规格 |
+|---|---|
+| 出现 | `opacity 0→1` + `translateY(6px)→0`，120ms `cubic-bezier(.2,.8,.2,1)` |
+| 消失 | 90ms 淡出，直接 `hide()` 不留残影 |
+| 尺寸 | 宽 380px，高自适应，最大 420px，文本超长内部滚动 |
+| 圆角 | 12px；边框 1px `rgba(0,0,0,.08)`；阴影 `0 12px 40px rgba(0,0,0,.18)` |
+| 置顶 | `alwaysOnTop: true` + `setAlwaysOnTop(true, 'screen-saver')` |
+| 跟随 | 出现在选区/鼠标位置下方，越界自动翻转到上方 |
+| 焦点 | `focusable: false`（不抢用户输入焦点），`show: false` 后再 `showInactive()` |
+| 主题 | `nativeTheme.shouldUseDarkColors` → `prefers-color-scheme` |
+| 字号 | 14px / 行高 1.65 —— 紧凑但不拥挤 |
+| 快捷键 | `Esc` 关闭、`Cmd/Ctrl+C` 复制译文、`Cmd/Ctrl+S` 朗读 |
+| 缺失模型 | 显示引导卡片：去设置页配置模型 |
+
+### 译卡定位算法
+```
+1. 取鼠标当前屏幕坐标 (screen.getCursorScreenPoint())
+2. 若取词来自快捷键，则用鼠标位置；否则用剪贴板原文长度估算
+3. candidate = 鼠标位置下方 12px 偏移
+4. 若 candidate 超出屏幕右/下边界 → 翻转到鼠标上方
+5. 用 screen.getDisplayNearestPoint 修正多显示器 DPI
+```
+
+---
+
+## 7. 翻译服务设计
+
+### 支持的推理后端（OpenAI 兼容）
+| 后端 | Base URL 示例 | 说明 |
+|---|---|---|
+| Ollama | `http://127.0.0.1:11434/v1` | 推荐，开箱即用 |
+| LM Studio | `http://127.0.0.1:1234/v1` | |
+| llama.cpp `server` | `http://127.0.0.1:8080/v1` | |
+| vLLM | `http://127.0.0.1:8000/v1` | |
+| 自建/云端 | `https://.../v1` | 需 API Key |
+
+> 全部走 `POST {baseUrl}/chat/completions`，`stream: true`，SSE 解析。
+
+### 请求格式
+```json
+{
+  "model": "qwen2.5:7b",
+  "stream": true,
+  "temperature": 0.3,
+  "messages": [
+    { "role": "system", "content": "You are a professional translator..." },
+    { "role": "user", "content": "Translate ... to Simplified Chinese..." }
+  ]
+}
+```
+
+### 提示词策略
+- 系统提示词锁定角色：专业翻译，输出**仅译文**，无解释、无前言
+- 保留原文段落结构与换行
+- 若 `sourceLang === 'auto'`，追加「先判断源语言再翻译」
+- 长文本（>800 字符）自动切分：按段落 → 句子 → 分批翻译，每批带上下文提示
+
+### 健壮性
+| 情况 | 处理 |
+|---|---|
+| 后端未启动 | 显示友好错误 + 「检查模型服务」按钮 |
+| SSE 中断 | 保留已收到的部分 + 提示可重试 |
+| 请求超时 | 30s 超时，可重试 |
+| 空响应 | 显示「未获得翻译结果」 |
+| 取消 | `AbortController` 立即中断 |
+
+---
+
+## 8. 设置项清单
+
+| 键 | 类型 | 默认 | 说明 |
+|---|---|---|---|
+| `baseUrl` | string | `http://127.0.0.1:11434/v1` | OpenAI 兼容端点 |
+| `model` | string | `''` | 模型名，如 `qwen2.5:7b` |
+| `apiKey` | string | `''` | 可选 |
+| `sourceLang` | string | `'auto'` | `'auto'` 或具体语言码 |
+| `targetLang` | string | `'zh-CN'` | 目标语言 |
+| `autoTranslate` | boolean | `true` | 划词后是否自动翻译 |
+| `autoTranslateOnSelect` | boolean | `false` | 选中即翻（全局钩子，v2） |
+| `hotkey` | string | `Ctrl+Shift+D` / `Cmd+Shift+D` | 取词快捷键 |
+| `theme` | string | `'system'` | `system` / `light` / `dark` |
+| `launchAtLogin` | boolean | `false` | 开机自启 |
+| `historyLimit` | number | `50` | 历史条数上限 |
+| `ttsVoice` | string | `''` | 朗读语音 |
+| `floatOnTop` | boolean | `true` | 译卡置顶 |
+| `screenshotOCR` | boolean | `false` | 预留 |
+
+---
+
+## 9. GitHub Actions 自动化编译
+
+### `.github/workflows/build.yml`
+- **触发**：`push` 到 `main` / `PR` / `手动 dispatch`
+- **矩阵**：`ubuntu-latest` (linux) / `macos-latest` (mac arm64) / `windows-latest` (win x64)
+- **步骤**：
+  1. checkout → setup-node 22 → npm ci
+  2. 生成图标 `node scripts/gen-icons.mjs`
+  3. `npm run build`（esbuild）
+  4. `npm run dist:win` / `dist:mac` / `dist:linux`
+  5. 上传产物到 workflow artifact
+- **mac 签名**：完全跳过（`identity: null` + `notarize: false` + `CSC_IDENTITY_AUTO_DISCOVERY=false`）
+
+### `.github/workflows/release.yml`
+- **触发**：`push tags: v*`
+- **步骤**：构建 → `electron-builder --publish always` → 自动创建 GitHub Release + 附件
+- mac 仍不签名（发布未签名 dmg + zip）
+
+### 需要的 Secrets
+- `GH_TOKEN`（自动生成，仓库 Settings → Actions → General → 自动创建）
+- 可选 `CSC_LINK` / `CSC_KEY_PASSWORD`（未来签名时用）
+
+---
+
+## 10. 开发阶段划分（里程碑）
+
+### M1 — 骨架与基础设施 ✅（当前）
+- [x] MIT License、`.gitignore`、`- [ ] `package.json` + 依赖安装
+- [ ] `src/shared/` 公共类型与 IPC 白名单
+- [ ] 目录骨架 + 三个 HTML 入口
+
+### M2 — 主进程核心
+- [ ] 应用入口 + 单例锁 + 生命周期
+- [x] 设置存储（自研 JsonStore，原子写入）
+- [ ] 译卡窗口（置顶、无边框、聚焦策略）
+- [ ] 译卡定位算法（越界翻转）
+- [ ] 翻译服务（流式 SSE）
+- [ ] IPC 处理中枢
+
+### M3 — 取词交互
+- [ ] 全局快捷键取词（剪贴板法）
+- [ ] 托盘菜单「翻译选中内容」
+- [ ] 译卡 UI（原文/译文/操作栏）
+- [ ] 流式渲染 + 骨架屏 + 错误态
+- [ ] 复制 / 朗读 / 换语言 / 关闭
+
+### M4 — 设置页
+- [ ] 模型配置（Base URL / 模型 / Key）
+- [ ] 语言偏好 + 主题
+- [ ] 快捷键自定义
+- [ ] 历史记录面板
+- [ ] 开机自启 + 开机自启/退出
+
+### M4 — 设置页
+- [ ] 开机自启 + 开机自启/退出
+
+### M5 — 打包与 CI
+- [ ] 校准 `electron-builder.yml`
+- [ ] 完整 GitHub Actions 工作流
+- [ ] README + 贡献指南
+- [ ] 本地出包验证（win）
+- [ ] GitHub Actions 出包验证
+
+---
+
+## 11. 架构决策记录 (ADR)
+
+### ADR-001：v1 取词用「快捷键 + 剪贴板」而非原生钩子
+- **决策**：v1 用全局快捷键触发 + `clipboard.readText()` 取词
+- **理由**：避免 `uiohook-napi` 等原生模块的跨平台编译负担，CI 构建零摩擦；效果接近用户预期
+- **代价**：需用户先在目标应用里选中文本
+- **替代方案**：v2 接入 `text-selection-hook` / `uiohook-napi` 实现「选中即弹」
+
+### ADR-002：渲染进程不用前端框架
+- **决策**：纯 DOM + 手写 CSS，零运行时依赖
+- **理由**：v1 UI 简单；减少依赖树与构建时间；包体积最小
+
+### ADR-003：翻译后端统一走 OpenAI 兼容协议
+- **决策**：只用 `POST {baseUrl}/chat/completions` + SSE
+- **理由**：一套代码适配 Ollama / LM Studio / vLLM / llama.cpp / 云端 API
+- **代价**：不支持非兼容的私有协议
+
+### ADR-004：译卡不抢焦点
+- **决策**：`focusable: false` + `showInactive()`
+- **理由**：划词翻译是「旁路操作」，不应打断用户当前输入
+- **代价**：无法直接聚焦输入框翻
+
+### ADR-004：译卡不抢焦点
+- **决策**：`focusable: false` + `showInactive()`
+- **理由**：划词翻译是「旁路操作」，不应打断用户当前输入
+- **代价**：无法直接聚焦输入框翻
+
+---
+
+## 12. 风险与应对
+
+| 风险 | 影响 | 应对 |
+|---|---|---|
+| macOS 未签名 dmg 会被 Gatekeeper 拦 | 中 | dmg 内容含 README 说明；`gatekeeperAssess: false`；发布页写明手动放行步骤 |
+| Ollama 未安装 | 高 | 设置页顶部常驻「检测模型服务」按钮，一键测试连接 |
+| 原生取词精度不足 | 中 | ADR-001 已备案；v2 升级 |
+| Electron 45 兼容性 | 低 | 用最新稳定版，CI 多平台矩阵验证 |
+| 包体积（含 Chromium） | 中 | 常规 ~90MB，可接受 |
+
+---
+
+## 13. 验收标准 (v1 Definition of Done)
+
+- [ ] Windows x64 / arm64 安装包可正常安装与运行
+- [ ] macOS arm64 dmg 可挂载并运行（未签名）
+- [ ] 选中任意文本按快捷键 → 译卡在 200ms 内出现
+- [ ] Ollama 配置后，流式译文 3s 内出现首字
+- [ ] 可复制译文、可朗读、可一键切换目标语言并重译
+- [ ] 设置持久化，重启后保留模型配置与语言偏好
+- [ ] 错误态（后端未启动）有明确指引
+- [ ] `npm run dist:win` 本地出包成功
+- [ ] GitHub Actions 推送后自动产出各平台安装包
+
+
