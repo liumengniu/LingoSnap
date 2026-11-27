@@ -7,8 +7,12 @@ const { popupManager } = require('./popup-manager');
 const { readSelectedText } = require('./picker');
 const { openSettingsWindow } = require('./tray');
 
-function pickAndShow() {
-  const text = readSelectedText();
+/**
+ * 主动取词并显示译卡。
+ * clipboard.readText() 在 Electron 45+ 是异步的，此处需要 await。
+ */
+async function pickAndShow() {
+  const text = await readSelectedText();
   popupManager.show(text);
 }
 
@@ -76,8 +80,8 @@ function registerIpcHandlers(deps = {}) {
     return true;
   });
 
-  ipcMain.handle(IPC.clipboardWrite, (_e, text) => {
-    clipboard.writeText(String(text ?? ''));
+  ipcMain.handle(IPC.clipboardWrite, async (_e, text) => {
+    await clipboard.writeText(String(text ?? ''));
     return true;
   });
 

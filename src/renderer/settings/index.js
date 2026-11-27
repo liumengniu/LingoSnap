@@ -183,7 +183,7 @@ function bindHotkeyRecorder() {
     recording = false;
 
     const parts = [];
-    const mod = e.ctrlKey ? 'Ctrl' : e.metaKey ? 'Command' : null;
+    const mod = e.ctrlKey ? 'CommandOrControl' : e.metaKey ? 'CommandOrControl' : null;
     if (mod) parts.push(mod);
     if (e.altKey) parts.push('Alt');
     if (e.shiftKey) parts.push('Shift');
@@ -203,7 +203,7 @@ function bindHotkeyRecorder() {
 
     // 至少要有一个修饰键，避免与普通按键冲突
     if (!mod && !e.altKey && !e.shiftKey) {
-      toast('快捷键需要包含 Ctrl / Command / Alt / Shift');
+      toast('快捷键需要包含 Ctrl / ⌘ / Alt / Shift');
       el.hotkey.value = settings.hotkey;
       return;
     }

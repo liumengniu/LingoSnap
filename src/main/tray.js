@@ -51,8 +51,11 @@ function getSettingsWindow() {
   return settingsWin;
 }
 
-/** 创建托盘图标与菜单。 */
-function createTray(onPick, onSettings, onQuit) {
+/**
+ * 创建托盘图标与菜单。
+ * @param {{onPick:Function,onSettings:Function,onQuit:Function}} handlers
+ */
+function createTray(handlers) {
   const iconPath = path.join(__dirname, '../../build/icon.png');
   let image = nativeImage.createFromPath(iconPath);
   if (!image.isEmpty()) image = image.resize({ width: 18, height: 18 });
@@ -62,29 +65,31 @@ function createTray(onPick, onSettings, onQuit) {
 
   const refresh = () => {
     const { settingsStore } = require('./settings-store');
+    const { getActiveAccelerator } = require('./shortcuts');
     const s = settingsStore.get();
+    const active = getActiveAccelerator();
     const menu = Menu.buildFromTemplate([
       {
-        label: `取词翻译 (${s.hotkey})`,
-        click: () => onPick(),
+        label: `取词翻译 (${active || s.hotkey})`,
+        click: () => handlers.onPick(),
       },
       { type: 'separator' },
       {
         label: '设置…',
         accelerator: 'Command+,',
-        click: () => onSettings(),
+        click: () => handlers.onSettings(),
       },
       {
         label: '退出 LingoSnap',
-        click: () => onQuit(),
+        click: () => handlers.onQuit(),
       },
     ]);
     tray.setContextMenu(menu);
   };
 
   refresh();
-  tray.on('click', () => onPick());
-  tray.on('double-click', () => onSettings());
+  tray.on('click', () => handlers.onPick());
+  tray.on('double-click', () => handlers.onSettings());
 
   return { tray, refresh };
 }

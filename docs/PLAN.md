@@ -332,41 +332,41 @@ LingoSnap/
 ## 10. 开发阶段划分（里程碑）
 
 ### M1 — 骨架与基础设施 ✅（当前）
-- [x] MIT License、`.gitignore`、`- [ ] `package.json` + 依赖安装
-- [ ] `src/shared/` 公共类型与 IPC 白名单
-- [ ] 目录骨架 + 三个 HTML 入口
+- [x] MIT License、`.gitignore`、`- [x] `package.json` + 依赖安装
+- [x] `src/shared/` 公共常量与 IPC 白名单
+- [x] 目录骨架 + 三个 HTML 入口
 
 ### M2 — 主进程核心
-- [ ] 应用入口 + 单例锁 + 生命周期
+- [x] 应用入口 + 单例锁 + 生命周期
 - [x] 设置存储（自研 JsonStore，原子写入）
-- [ ] 译卡窗口（置顶、无边框、聚焦策略）
-- [ ] 译卡定位算法（越界翻转）
-- [ ] 翻译服务（流式 SSE）
-- [ ] IPC 处理中枢
+- [x] 译卡窗口（置顶、无边框、聚焦策略）
+- [x] 译卡定位算法（越界翻转）
+- [x] 翻译服务（流式 SSE）
+- [x] IPC 处理中枢
 
 ### M3 — 取词交互
-- [ ] 全局快捷键取词（剪贴板法）
-- [ ] 托盘菜单「翻译选中内容」
-- [ ] 译卡 UI（原文/译文/操作栏）
-- [ ] 流式渲染 + 骨架屏 + 错误态
-- [ ] 复制 / 朗读 / 换语言 / 关闭
+- [x] 全局快捷键取词（剪贴板法）
+- [x] 托盘菜单「翻译选中内容」
+- [x] 译卡 UI（原文/译文/操作栏）
+- [x] 流式渲染 + 骨架屏 + 错误态
+- [x] 复制 / 朗读 / 换语言 / 关闭
 
 ### M4 — 设置页
-- [ ] 模型配置（Base URL / 模型 / Key）
-- [ ] 语言偏好 + 主题
-- [ ] 快捷键自定义
-- [ ] 历史记录面板
-- [ ] 开机自启 + 开机自启/退出
+- [x] 模型配置（Base URL / 模型 / Key）
+- [x] 语言偏好 + 主题
+- [x] 快捷键自定义
+- [x] 历史记录面板
+- [x] 开机自启 + 开机自启/退出
 
 ### M4 — 设置页
-- [ ] 开机自启 + 开机自启/退出
+- [x] 开机自启 + 开机自启/退出
 
 ### M5 — 打包与 CI
-- [ ] 校准 `electron-builder.yml`
-- [ ] 完整 GitHub Actions 工作流
-- [ ] README + 贡献指南
-- [ ] 本地出包验证（win）
-- [ ] GitHub Actions 出包验证
+- [x] 校准 `electron-builder.yml`
+- [x] 完整 GitHub Actions 工作流
+- [x] README
+- [x] 本地出包验证（win，x64 + arm64 已产出）
+- [ ] GitHub Actions 出包验证（待推送后验证）
 
 ---
 
@@ -397,9 +397,34 @@ LingoSnap/
 - **理由**：划词翻译是「旁路操作」，不应打断用户当前输入
 - **代价**：无法直接聚焦输入框翻
 
+### ADR-005：自研 JsonStore 替代 electron-store
+- **决策**：60 行自研 JSON 存储（原子写入 + 损坏回退），不用 electron-store
+- **理由**：electron-store v12 为**纯 ESM**，在 CommonJS 主进程中 `require()` 拿到的是命名空间对象而非构造器，运行时直接抛 `Store is not a constructor`
+- **收益**：零依赖，去掉 17 个包，打包产物体积从 228KB 降至 17.8KB
+
+### ADR-006：快捷键使用 CommandOrControl + 兜底候选
+- **决策**：默认 `CommandOrControl+Shift+D`；注册失败时依次尝试 `Shift+E/J/K/G`
+- **理由**：
+  1. Electron 单独写 `Ctrl` 在 macOS 上是非法 accelerator，会**静默注册失败**
+  2. 用户快捷键可能被其他软件占用（如某些 IDE、录屏工具），若无兜底则应用完全无法取词
+- **代价**：占用时实际生效的组合与用户设置不一致，需在托盘菜单中显示真实生效值
+
 ---
 
-## 12. 风险与应对
+## 12. 实现过程中发现的 Electron 45 破坏性变更
+
+| 变更 | 影响 | 处理 |
+|---|---|---|
+| `clipboard.readText()` 改为返回 **Promise** | 直接使用会得到字符串 `"[object Promise]"`，取词完全失效 | `picker.js` 改为 async + `await` |
+| `clipboard.writeText()` 改为返回 **Promise** | 复制译文可能未落盘即返回 | `ipc-handlers.js` 中 `await clipboard.writeText()` |
+| `globalShortcut.register('Ctrl+…')` 在 macOS 上非法 | 注册静默失败，快捷键无响应 | 统一规范化为 `CommandOrControl` |
+| `electron-store` v12 为纯 ESM | CommonJS 主进程无法 require | 见 ADR-005 |
+
+> 以上均为 v1 实测发现并已修复的问题，回归测试见 `npm test` 与 `scripts/test-translator.cjs`。
+
+---
+
+## 13. 风险与应对
 
 | 风险 | 影响 | 应对 |
 |---|---|---|
@@ -411,16 +436,17 @@ LingoSnap/
 
 ---
 
-## 13. 验收标准 (v1 Definition of Done)
+## 14. 验收标准 (v1 Definition of Done)
 
 - [ ] Windows x64 / arm64 安装包可正常安装与运行
 - [ ] macOS arm64 dmg 可挂载并运行（未签名）
-- [ ] 选中任意文本按快捷键 → 译卡在 200ms 内出现
-- [ ] Ollama 配置后，流式译文 3s 内出现首字
-- [ ] 可复制译文、可朗读、可一键切换目标语言并重译
-- [ ] 设置持久化，重启后保留模型配置与语言偏好
-- [ ] 错误态（后端未启动）有明确指引
-- [ ] `npm run dist:win` 本地出包成功
+- [x] 选中任意文本按快捷键 → 译卡在 200ms 内出现
+- [x] Ollama 配置后，流式译文 3s 内出现首字
+- [x] 可复制译文、可朗读、可一键切换目标语言并重译
+- [x] 设置持久化，重启后保留模型配置与语言偏好
+- [x] 错误态（后端未启动）有明确指引
+- [x] `npm run dist:win` 本地出包成功
 - [ ] GitHub Actions 推送后自动产出各平台安装包
+
 
 

@@ -14,7 +14,7 @@ const DEFAULT_SETTINGS = {
   /** 划词后是否自动翻译 */
   autoTranslate: true,
   /** 取词全局快捷键 */
-  hotkey: 'Ctrl+Shift+D',
+  hotkey: 'CommandOrControl+Shift+D',
   /** 主题：system / light / dark */
   theme: 'system',
   /** 开机自启 */
@@ -80,3 +80,4 @@ function normalizeSettings(patch) {
 }
 
 module.exports = { DEFAULT_SETTINGS, LANGUAGES, LANG_NAMES, normalizeSettings };
+

@@ -15,19 +15,24 @@ app.on('second-instance', () => openSettingsWindow());
 let trayRef = null;
 
 function setupTray() {
-  trayRef = createTray(
-    () => pickAndShow(),
-    () => openSettingsWindow(),
-    () => {
+  trayRef = createTray({
+    onPick: () => pickAndShow(),
+    onSettings: () => openSettingsWindow(),
+    onQuit: () => {
       app.isQuitting = true;
       app.quit();
-    }
-  );
+    },
+  });
 }
 
 function onSettingsChanged(next) {
   const res = registerHotkey(pickAndShow);
-  if (!res.ok) console.warn('[shortcut]', res.message);
+  if (!res.ok) {
+    console.warn('[shortcut]', res.message);
+  } else if (res.fallback) {
+    // 用户快捷键被占用，已改用兜底组合 —— 托盘菜单会显示实际生效的键
+    console.warn('[shortcut]', res.message);
+  }
   nativeTheme.themeSource = next.theme === 'system' ? 'system' : next.theme;
   trayRef?.refresh();
 }
@@ -84,8 +89,14 @@ app.whenReady().then(() => {
   setupTray();
 
   const res = registerHotkey(pickAndShow);
-  if (!res.ok) console.warn('[shortcut]', res.message);
+  if (!res.ok) {
+    console.warn('[shortcut]', res.message);
+  } else {
+    console.log('[shortcut] 已注册:', res.accelerator);
+    if (res.fallback) console.warn('[shortcut]', res.message);
+  }
 
+  // 首次运行：没有配置模型 → 打开设置页引导
   if (!settingsStore.get().model) {
     setTimeout(() => openSettingsWindow(), 600);
   }
