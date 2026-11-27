@@ -25,17 +25,22 @@ asarUnpack:
   - node_modules/node-llama-cpp/**
   - node_modules/@node-llama-cpp/**
 buildDependenciesFromSource: false
-compression: maximum
+# 必须压缩：NSIS 需要把整个 payload mmap 进 32 位文件偏移（上限约 2GB）。
+# store 模式下 1.1GB 模型 + Electron 未压缩体积合计约 2.2GB，会直接 mmap 失败；
+# normal 能把整包压到约 1.4GB，安全落在 2GB 以内。
+compression: normal
 removePackageScripts: true
 electronDownload:
   mirror: https://npmmirror.com/mirrors/electron/
 
 win:
+  # 注意：不要在这里写死 arch 列表。
+  # NSIS 编译器会把整个 payload mmap 进 32 位文件偏移（约 2GB 上限），
+  # 1.1GB 的模型 + 应用合并成双架构包时必然触发
+  # "Internal compiler error #12345: error mmapping file ... is out of range"。
+  # 因此 Windows 一律按架构单独出包，架构由命令行 --win --x64 / --win --arm64 决定。
   target:
     - target: nsis
-      arch:
-        - x64
-        - arm64
   artifactName: ${productName}-${version}-${arch}-setup.${ext}
   icon: build/icon.png
 
@@ -53,13 +58,7 @@ nsis:
 mac:
   target:
     - target: dmg
-      arch:
-        - x64
-        - arm64
     - target: zip
-      arch:
-        - x64
-        - arm64
   artifactName: ${productName}-${version}-${arch}.${ext}
   icon: build/icon.png
   category: public.app-category.productivity
@@ -92,4 +91,5 @@ publish:
   owner: your-name
   repo: LingoSnap
   releaseType: release
+
 

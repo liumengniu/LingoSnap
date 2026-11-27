@@ -10,6 +10,10 @@ Thumbs.db
 .env
 .env.local
 
+# 临时调试脚本（不入库）
+scripts/inspect-model.cjs
+scripts/test-load.cjs
+
 # 模型文件体积过大（~1GB），不纳入版本库
 # CI 通过 `npm run model:pull` 下载后随安装包分发
 models/*.gguf

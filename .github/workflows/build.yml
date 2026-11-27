@@ -22,12 +22,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # 注意：Windows 只构建 x64。
+          # NSIS 编译器把整个 payload mmap 进 32 位文件偏移（约 2GB 上限），
+          # 1.1GB 的内置模型使双架构合并包必然溢出，
+          # 且单架构安装包已超过 1.4GB，合并无实际意义。
           - label: Windows (x64)
             os: windows-latest
             args: --win --x64
-          - label: Windows (arm64)
-            os: windows-latest
-            args: --win --arm64
           - label: macOS (arm64)
             os: macos-latest
             args: --mac --arm64
@@ -53,6 +54,10 @@ jobs:
 
       - name: Generate icons
         run: npm run icons
+
+      # 下载翻译模型，随安装包分发（模型不在版本库，必须构建时拉取）
+      - name: Pull translation model
+        run: npm run model:pull
 
       - name: Build app
         run: npm run build

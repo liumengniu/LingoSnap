@@ -21,12 +21,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # 注意：Windows 只构建 x64。
+          # NSIS 编译器把整个 payload mmap 进 32 位文件偏移（约 2GB 上限），
+          # 1.1GB 的内置模型使双架构合并包必然溢出，
+          # 且单架构安装包已超过 1.4GB，合并无实际意义。
           - label: Windows (x64)
             os: windows-latest
             args: --win --x64
-          - label: Windows (arm64)
-            os: windows-latest
-            args: --win --arm64
           - label: macOS (arm64)
             os: macos-latest
             args: --mac --arm64
@@ -94,7 +95,6 @@ jobs:
             | 平台 | 文件 |
             | --- | --- |
             | Windows x64 | `LingoSnap-*-x64-setup.exe` |
-            | Windows ARM64 | `LingoSnap-*-arm64-setup.exe` |
             | macOS Apple Silicon | `LingoSnap-*-arm64.dmg` / `.zip` |
             | macOS Intel | `LingoSnap-*-x64.dmg` / `.zip` |
             | Linux | `LingoSnap-*.AppImage` |
