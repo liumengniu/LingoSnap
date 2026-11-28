@@ -30,6 +30,9 @@ Grab it from the **[Releases page](https://github.com/liumengniu/LingoSnap/relea
 > **Why is the installer 1.4GB?** It bundles the **1.1GB translation model** (Tencent Hy-MT2 1.8B,
 > Q4_K_M). Install it and it just works — no model download, no API key, works offline.
 >
+> **First run on Windows** shows a "Windows protected your PC" prompt — normal for unsigned
+> installers. Click "More info" → "Run anyway".
+>
 > macOS builds are unsigned: allow them via System Settings → Privacy & Security → "Open Anyway".
 
 ---
@@ -204,8 +207,8 @@ CI runs `npm run model:pull` before packaging, so **the published installers alr
 To publish:
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.1.1
+git push origin v0.1.1
 ```
 
 ## Project layout

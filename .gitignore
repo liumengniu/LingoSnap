@@ -18,3 +18,15 @@ scripts/test-load.cjs
 # CI 通过 `npm run model:pull` 下载后随安装包分发
 models/*.gguf
 models/*.part
+
+# 本地调试/探测用的一次性脚本与产物
+.tmp-pdfproto/
+*.tmp
+*.bak
+
+# 临时抓取的 API 响应
+r.json
+a.json
+j.json
+rel.json
+tg.json
