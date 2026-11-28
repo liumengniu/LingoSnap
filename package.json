@@ -5,10 +5,10 @@
   "description": "开源划词翻译桌面客户端 · Open-weight LLMs · MIT License",
   "license": "MIT",
   "author": "LingoSnap Contributors",
-  "homepage": "https://github.com/your-name/LingoSnap",
+  "homepage": "https://github.com/liumengniu/LingoSnap",
   "repository": {
     "type": "git",
-    "url": "https://github.com/your-name/LingoSnap.git"
+    "url": "https://github.com/liumengniu/LingoSnap.git"
   },
   "main": "dist/main/index.js",
   "scripts": {
@@ -35,6 +35,7 @@
     "node": ">=22"
   },
   "dependencies": {
+    "@huggingface/jinja": "^0.5.13",
     "node-llama-cpp": "3.21.1"
   }
 }

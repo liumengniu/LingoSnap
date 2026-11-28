@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LingoSnap · Open-Source Selection-to-Translate Desktop Client</title>
+<meta name="description" content="LingoSnap is an MIT-licensed desktop client that translates selected text with fully local open-weight models — no network, no API key, your text never leaves the machine.">
+<meta property="og:title" content="LingoSnap · Open-Source Selection Translation">
+<meta property="og:description" content="Select text, get the translation instantly. Fully offline, local open-weight models, zero API cost.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://liumengniu.github.io/LingoSnap/en/">
+<link rel="icon" href="../assets/favicon.ico">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="../">
+      <img src="../assets/logo-512.png" alt="LingoSnap">
+      <span>LingoSnap</span>
+    </a>
+    <nav class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#models">Models</a>
+      <a href="#usage">Usage</a>
+      <a href="#faq">FAQ</a>
+      <a href="#download">Download</a>
+      <a class="btn btn-ghost btn-sm" href="https://github.com/liumengniu/LingoSnap" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <section class="hero">
+    <div class="wrap hero-inner">
+      <div class="hero-copy">
+        <span class="pill">MIT Licensed · Electron 45 · Fully Offline</span>
+        <h1>Select text.<br>Get the translation.</h1>
+        <p class="lead">
+          LingoSnap is an <b>open-source desktop client for selection-based translation</b>.
+          Hit the shortcut and a translation card pops up right at your cursor, streaming the
+          result word by word. Every translation runs on an open-weight model
+          <b>on your own machine — no network calls, no API key, no per-word billing, and
+          your selected text never leaves the device.</b>
+        </p>
+        <div class="cta">
+          <a class="btn btn-primary" href="#download">Download free</a>
+          <a class="btn btn-ghost" href="https://github.com/liumengniu/LingoSnap" target="_blank" rel="noopener">View source</a>
+        </div>
+        <div class="badges">
+          <span class="badge">Windows</span>
+          <span class="badge">macOS</span>
+          <span class="badge">Linux</span>
+          <span class="badge">MIT License</span>
+        </div>
+      </div>
+
+      <div class="hero-demo">
+        <div class="demo-window">
+          <div class="demo-titlebar">
+            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+            <span class="demo-title">Translation card · LingoSnap</span>
+          </div>
+          <div class="demo-body">
+            <div class="demo-label">Source</div>
+            <div class="demo-src">The best way to predict the future is to invent it.</div>
+            <div class="demo-divider"></div>
+            <div class="demo-label">Translation</div>
+            <div class="demo-dst">The best way to predict the future is to <span class="typing">invent it</span>.</div>
+            <div class="demo-actions">
+              <span class="dbtn">Copy</span>
+              <span class="dbtn">Speak</span>
+              <span class="dbtn">Language</span>
+              <span class="dbtn dbtn-close">✕</span>
+            </div>
+          </div>
+        </div>
+        <div class="demo-hint">Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> to summon it</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section wrap">
+    <h2 class="section-title">Why local models</h2>
+    <p class="section-sub">Almost every selection-translation tool on the market goes through a cloud API — which means you either pay for it or accept uploading your text.</p>
+    <div class="table-wrap">
+      <table class="cmp">
+        <thead>
+          <tr><th></th><th>Cloud API tools</th><th class="hl">LingoSnap</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Cost</td><td>Pay-per-token / subscription</td><td class="hl"><b>Completely free</b></td></tr>
+          <tr><td>Privacy</td><td>Selected text uploaded</td><td class="hl"><b>Text never leaves the device</b></td></tr>
+          <tr><td>Network</td><td>Must be online</td><td class="hl"><b>Works fully offline</b></td></tr>
+          <tr><td>Speed</td><td>Depends on network &amp; queueing</td><td class="hl"><b>Local inference, sub-second feel</b></td></tr>
+          <tr><td>API key</td><td>Sign up and configure</td><td class="hl"><b>Not needed</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section wrap" id="features">
+    <h2 class="section-title">Features</h2>
+    <p class="section-sub">A lightweight, ready-to-use selection translator — no account, no history, no cloud bill.</p>
+    <div class="grid">
+      <div class="card">
+        <div class="card-ico">⌘</div>
+        <h3>Selection hotkey</h3>
+        <p>A global shortcut grabs the selection and pops the card at your cursor without stealing focus.</p>
+      </div>
+      <div class="card">
+        <div class="card-ico">⚡</div>
+        <h3>Streaming output</h3>
+        <p>The translation renders as it is generated; the model stays resident in memory for instant response.</p>
+      </div>
+      <div class="card">
+        <div class="card-ico">🔒</div>
+        <h3>Fully offline</h3>
+        <p>Bundled open-weight GGUF models. Zero API, zero cost, zero data leakage — works on a plane.</p>
+      </div>
+      <div class="card">
+        <div class="card-ico">📦</div>
+        <h3>Swap models</h3>
+        <p>Download quantized Hy-MT2 / TranslateGemma builds from the settings page, or drop in any GGUF file.</p>
+      </div>
+      <div class="card">
+        <div class="card-ico">🌐</div>
+        <h3>Many languages</h3>
+        <p>Switch the target language and retranslate instantly across Chinese, English, Japanese, Korean, French, German, Spanish, Russian, Arabic and more.</p>
+      </div>
+      <div class="card">
+        <div class="card-ico">🔊</div>
+        <h3>Speak it</h3>
+        <p>Built on the system Web Speech API so you can hear the result and double-check the meaning.</p>
+      </div>
+      <div class="card">
+        <div class="card-ico">🧹</div>
+        <h3>Zero storage</h3>
+        <p>No translation history is kept. Open it and use it — your selections only live in memory.</p>
+      </div>
+      <div class="card">
+        <div class="card-ico">🖥️</div>
+        <h3>System tray resident</h3>
+        <p>Launch at login, follow the system light/dark theme, with a consistent experience on Windows, macOS and Linux.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section wrap" id="models">
+    <h2 class="section-title">Models</h2>
+    <p class="section-sub">Built on <a href="https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF" target="_blank" rel="noopener">Tencent Hy-MT2 1.8B</a> and <a href="https://huggingface.co/google/translategemma-4b-it" target="_blank" rel="noopener">Google TranslateGemma 4B</a> open weights, executed locally through <a href="https://github.com/withcatai/node-llama-cpp" target="_blank" rel="noopener">node-llama-cpp</a>.</p>
+    <div class="table-wrap">
+      <table class="cmp">
+        <thead>
+          <tr><th>Model</th><th>Size</th><th>Disk</th><th>Notes</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><b>Hy-MT2 1.8B</b></td><td>1.8B</td><td>~1.1 GB</td><td>Default bundled model, Q4_K_M — best balance of quality and size</td></tr>
+          <tr><td>Hy-MT2 1.8B Q6_K / Q8_0</td><td>1.8B</td><td>1.5 – 1.8 GB</td><td>Higher fidelity for machines with memory to spare</td></tr>
+          <tr><td>TranslateGemma 4B</td><td>4B</td><td>2.2 – 2.5 GB</td><td>Google's translation model, 55 languages, needs 8GB+ RAM</td></tr>
+          <tr><td>Any GGUF</td><td>—</td><td>—</td><td>Just drop it into the models directory</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">
+      Tip: TranslateGemma uses Google's official Jinja chat template and requires a structured
+      message with <code>source_lang_code</code> / <code>target_lang_code</code>. LingoSnap ships with that
+      adaptation built in — switch models and it just works, no prompt tweaking required.
+    </p>
+  </section>
+
+  <section class="section wrap" id="usage">
+    <h2 class="section-title">Get started in three steps</h2>
+    <div class="steps">
+      <div class="step">
+        <div class="step-no">1</div>
+        <h3>Download &amp; install</h3>
+        <p>Grab the Windows <code>.exe</code> or macOS <code>.dmg</code> from GitHub Releases. The model ships inside.</p>
+      </div>
+      <div class="step">
+        <div class="step-no">2</div>
+        <h3>Select some text</h3>
+        <p>Highlight text anywhere, then press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> (<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> on macOS).</p>
+      </div>
+      <div class="step">
+        <div class="step-no">3</div>
+        <h3>Read instantly</h3>
+        <p>The card pops up at your cursor and streams the translation. Switch language to retranslate, <kbd>Esc</kbd> to dismiss.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section wrap" id="download">
+    <h2 class="section-title">Download</h2>
+    <p class="section-sub">Free for Windows and macOS. MIT licensed, no sign-up required.</p>
+    <div class="dl-grid">
+      <div class="dl-card">
+        <div class="dl-os">Windows</div>
+        <div class="dl-ver">v0.1.0 · NSIS installer · Windows 10/11</div>
+        <ul class="dl-list">
+          <li>Custom install directory supported</li>
+          <li>Desktop and Start Menu shortcuts created automatically</li>
+          <li>Optional model cache cleanup on uninstall</li>
+        </ul>
+        <a class="btn btn-primary btn-block" href="https://github.com/liumengniu/LingoSnap/releases" target="_blank" rel="noopener">Go to downloads</a>
+      </div>
+      <div class="dl-card">
+        <div class="dl-os">macOS</div>
+        <div class="dl-ver">v0.1.0 · DMG image · macOS 11+</div>
+        <ul class="dl-list">
+          <li>Apple Silicon and Intel builds</li>
+          <li>Unsigned: allow it via System Settings → Privacy &amp; Security</li>
+          <li>Notarization and code signing skipped</li>
+        </ul>
+        <a class="btn btn-primary btn-block" href="https://github.com/liumengniu/LingoSnap/releases" target="_blank" rel="noopener">Go to downloads</a>
+      </div>
+    </div>
+    <p class="note">
+      Prefer building from source? <code>npm install &amp;&amp; npm run model:pull &amp;&amp; npm run build &amp;&amp; npm start</code>
+    </p>
+  </section>
+
+  <section class="section wrap" id="faq">
+    <h2 class="section-title">FAQ</h2>
+    <div class="faq">
+      <details>
+        <summary>Is it really offline? Will my text be uploaded?</summary>
+        <p>No. LingoSnap runs the GGUF model in-process via node-llama-cpp and makes no network requests at all. The model is bundled, so you can disconnect and keep working.</p>
+      </details>
+      <details>
+        <summary>Do I need an API key or an account?</summary>
+        <p>Neither. Models ship with the installer — zero configuration, zero billing.</p>
+      </details>
+      <details>
+        <summary>Is translation history stored?</summary>
+        <p>No. LingoSnap is deliberately lightweight: it keeps no translation records, and selected text only exists in memory.</p>
+      </details>
+      <details>
+        <summary>What are the hardware requirements?</summary>
+        <p>4GB RAM and 2 CPU cores minimum; 8GB RAM and 4 cores recommended. CPU inference is the default so it runs anywhere — switch to GPU acceleration in settings if you have a dedicated GPU.</p>
+      </details>
+      <details>
+        <summary>macOS says “cannot be verified” — what now?</summary>
+        <p>That is Gatekeeper's default behaviour and does not mean the app is unsafe. Right-click the app and choose Open, or click “Open Anyway” in System Settings → Privacy &amp; Security.</p>
+      </details>
+      <details>
+        <summary>Can I use my own model?</summary>
+        <p>Yes. Use “Pick local file” or “Open models folder” in settings and drop in any compatible GGUF translation model. The TranslateGemma family has dedicated support built in.</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="section wrap cta-band">
+    <h2>Let language stop being your ceiling</h2>
+    <p>Download LingoSnap and put selection, translation and reading into a single keystroke.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="https://github.com/liumengniu/LingoSnap/releases" target="_blank" rel="noopener">Download free</a>
+      <a class="btn btn-ghost" href="https://github.com/liumengniu/LingoSnap" target="_blank" rel="noopener">Star on GitHub</a>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <div class="foot-col">
+      <div class="brand">
+        <img src="../assets/logo-512.png" alt="LingoSnap">
+        <span>LingoSnap</span>
+      </div>
+      <p>Open-source selection translator. Local models, fully offline.</p>
+    </div>
+    <div class="foot-col">
+      <h4>Project</h4>
+      <a href="https://github.com/liumengniu/LingoSnap" target="_blank" rel="noopener">Repository</a>
+      <a href="https://github.com/liumengniu/LingoSnap/releases" target="_blank" rel="noopener">Releases</a>
+      <a href="https://github.com/liumengniu/LingoSnap/issues" target="_blank" rel="noopener">Issues</a>
+    </div>
+    <div class="foot-col">
+      <h4>Resources</h4>
+      <a href="https://github.com/liumengniu/LingoSnap#readme" target="_blank" rel="noopener">Documentation</a>
+      <a href="https://github.com/liumengniu/LingoSnap/blob/main/docs/PLAN.md" target="_blank" rel="noopener">Roadmap</a>
+      <a href="https://github.com/liumengniu/LingoSnap/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+    </div>
+    <div class="foot-col">
+      <h4>中文</h4>
+      <a href="../">阅读中文版本</a>
+    </div>
+  </div>
+  <div class="wrap footer-bottom">
+    <span>© 2026 LingoSnap Contributors · MIT License</span>
+    <span>Built with Electron 45 · node-llama-cpp</span>
+  </div>
+</footer>
+
+</body>
+</html>

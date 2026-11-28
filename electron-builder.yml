@@ -11,12 +11,17 @@ files:
   - package.json
   - "!**/*.map"
 
-# 模型文件随安装包分发（放在 resources/models）
+# 应用图标（运行时给窗口/托盘用）
 extraResources:
   - from: models
     to: models
     filter:
       - "**/*.gguf"
+  - from: build
+    to: build
+    filter:
+      - "**/*.png"
+      - "**/*.ico"
 
 asar: true
 npmRebuild: true
@@ -42,7 +47,8 @@ win:
   target:
     - target: nsis
   artifactName: ${productName}-${version}-${arch}-setup.${ext}
-  icon: build/icon.png
+  # Windows 必须用 .ico，PNG 会被忽略导致窗口/任务栏显示 Electron 默认图标
+  icon: build/icon.ico
 
 nsis:
   oneClick: false
@@ -88,7 +94,7 @@ linux:
 
 publish:
   provider: github
-  owner: your-name
+  owner: liumengniu
   repo: LingoSnap
   releaseType: release
 

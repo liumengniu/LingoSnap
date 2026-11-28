@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LingoSnap · 开源划词翻译客户端 · 完全本地推理</title>
+<meta name="description" content="LingoSnap 是一款开源（MIT）的划词翻译桌面客户端。选中文字即弹出译卡，翻译全部由本地开源模型完成 —— 不联网、不需要 API Key、不上传你的文本。">
+<meta property="og:title" content="LingoSnap · 开源划词翻译客户端">
+<meta property="og:description" content="选中文字即翻译，全程离线。本地开源模型，零 API 成本，文本不出本机。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://liumengniu.github.io/LingoSnap/">
+<link rel="icon" href="assets/favicon.ico">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top">
+      <img src="assets/logo-512.png" alt="LingoSnap">
+      <span>LingoSnap</span>
+    </a>
+    <nav class="nav-links">
+      <a href="#features">核心能力</a>
+      <a href="#models">模型</a>
+      <a href="#usage">使用</a>
+      <a href="#faq">常见问题</a>
+      <a href="#download">下载</a>
+      <a class="btn btn-ghost btn-sm" href="https://github.com/liumengniu/LingoSnap" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap hero-inner">
+      <div class="hero-copy">
+        <span class="pill">MIT 开源 · Electron 45 · 完全离线</span>
+        <h1>选中文字，<br>译文就在眼前。</h1>
+        <p class="lead">
+          LingoSnap 是一款<b>开源划词翻译桌面客户端</b>。按下快捷键，译卡在鼠标处弹出，
+          译文逐字流式输出。整个翻译过程由你本机的开源模型完成 ——
+          <b>不联网、不需要 API Key、不按字计费，选中的文字永远不会离开本机。</b>
+        </p>
+        <div class="cta">
+          <a class="btn btn-primary" href="#download">免费下载</a>
+          <a class="btn btn-ghost" href="https://github.com/liumengniu/LingoSnap" target="_blank" rel="noopener">
+            查看源码
+          </a>
+        </div>
+        <div class="badges">
+          <span class="badge">Windows</span>
+          <span class="badge">macOS</span>
+          <span class="badge">Linux</span>
+          <span class="badge">MIT License</span>
+        </div>
+      </div>
+
+      <div class="hero-demo">
+        <div class="demo-window">
+          <div class="demo-titlebar">
+            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+            <span class="demo-title">译卡 · LingoSnap</span>
+          </div>
+          <div class="demo-body">
+            <div class="demo-label">原文</div>
+            <div class="demo-src">The best way to predict the future is to invent it.</div>
+            <div class="demo-divider"></div>
+            <div class="demo-label">译文</div>
+            <div class="demo-dst">预测未来的最好方式，就是<span class="typing">发明它</span>。</div>
+            <div class="demo-actions">
+              <span class="dbtn">复制</span>
+              <span class="dbtn">朗读</span>
+              <span class="dbtn">换语言</span>
+              <span class="dbtn dbtn-close">✕</span>
+            </div>
+          </div>
+        </div>
+        <div class="demo-hint">按 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> 即刻唤出</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 对比 -->
+  <section class="section wrap">
+    <h2 class="section-title">为什么是本地模型</h2>
+    <p class="section-sub">市面上划词翻译工具几乎清一色走云端 API —— 你要么付费，要么忍受上传隐私。</p>
+    <div class="table-wrap">
+      <table class="cmp">
+        <thead>
+          <tr><th></th><th>云端 API 划词</th><th class="hl">LingoSnap</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>费用</td><td>按量计费 / 订阅</td><td class="hl"><b>完全免费</b></td></tr>
+          <tr><td>隐私</td><td>选中文本上传服务器</td><td class="hl"><b>文本不出本机</b></td></tr>
+          <tr><td>网络</td><td>必须联网</td><td class="hl"><b>完全离线可用</b></td></tr>
+          <tr><td>速度</td><td>取决于网速与排队</td><td class="hl"><b>本地推理，秒级响应</b></td></tr>
+          <tr><td>API Key</td><td>需要申请与配置</td><td class="hl"><b>不需要</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 功能 -->
+  <section class="section wrap" id="features">
+    <h2 class="section-title">核心能力</h2>
+    <p class="section-sub">一个轻量的、装完即用的划词翻译工具 —— 没有账号，没有历史记录，没有云端账单。</p>
+    <div class="grid">
+      <div class="card">
+        <div class="card-ico">⌘</div>
+        <h3>划词取词</h3>
+        <p>全局快捷键取词，译卡跟随鼠标位置弹出，不抢焦点、不打断你手头的工作。</p>
+      </div>
+      <div class="card">
+        <div class="card-ico">⚡</div>
+        <h3>流式译文</h3>
+        <p>逐字输出，译文边生成边显示，模型常驻内存，常用场景秒级响应。</p>
+      </div>
+      <div class="card">
+        <div class="card-ico">🔒</div>
+        <h3>完全离线</h3>
+        <p>内置开源 GGUF 模型，零 API、零成本、零隐私泄露，飞机上地铁里都能用。</p>
+      </div>
+      <div class="card">
+        <div class="card-ico">📦</div>
+        <h3>模型可换</h3>
+        <p>设置页一键下载 Hy-MT2 / TranslateGemma 量化版本，也可手动放入任意 GGUF 文件。</p>
+      </div>
+      <div class="card">
+        <div class="card-ico">🌐</div>
+        <h3>多语言</h3>
+        <p>一键切换目标语言并即时重译，支持中英日韩法德西俄阿等主流语种。</p>
+      </div>
+      <div class="card">
+        <div class="card-ico">🔊</div>
+        <h3>朗读译文</h3>
+        <p>基于系统 Web Speech API 的语音播报，听不懂也能确认译文是否正确。</p>
+      </div>
+      <div class="card">
+        <div class="card-ico">🧹</div>
+        <h3>零存储</h3>
+        <p>不保存任何翻译记录。即开即用，不留痕 —— 你的划词内容只存在于内存里。</p>
+      </div>
+      <div class="card">
+        <div class="card-ico">🖥️</div>
+        <h3>系统托盘常驻</h3>
+        <p>支持开机自启、深浅主题跟随系统，Windows / macOS / Linux 跨平台一致体验。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 模型 -->
+  <section class="section wrap" id="models">
+    <h2 class="section-title">模型</h2>
+    <p class="section-sub">基于 <a href="https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF" target="_blank" rel="noopener">腾讯混元 Hy-MT2 1.8B</a> 与 <a href="https://huggingface.co/google/translategemma-4b-it" target="_blank" rel="noopener">Google TranslateGemma 4B</a> 等开源权重，通过 <a href="https://github.com/withcatai/node-llama-cpp" target="_blank" rel="noopener">node-llama-cpp</a> 在本机运行。</p>
+    <div class="table-wrap">
+      <table class="cmp">
+        <thead>
+          <tr><th>模型</th><th>参数量</th><th>体积</th><th>说明</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>Hy-MT2 1.8B</b></td><td>1.8B</td><td>约 1.1 GB</td>
+            <td>内置默认模型，Q4_K_M 量化，质量与体积平衡</td>
+          </tr>
+          <tr>
+            <td>Hy-MT2 1.8B Q6_K / Q8_0</td><td>1.8B</td><td>1.5 – 1.8 GB</td>
+            <td>更高精度，适合内存充足的机器</td>
+          </tr>
+          <tr>
+            <td>TranslateGemma 4B</td><td>4B</td><td>2.2 – 2.5 GB</td>
+            <td>谷歌翻译模型，支持 55 种语言，需 8GB 以上内存</td>
+          </tr>
+          <tr>
+            <td>任意 GGUF</td><td>—</td><td>—</td>
+            <td>手动放入模型目录即可使用</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">
+      提示：TranslateGemma 使用官方 Jinja 模板，需要结构化的
+      <code>source_lang_code</code> / <code>target_lang_code</code> 消息结构。LingoSnap 已内置适配，
+      切换模型即可直接使用，无需手工改提示词。
+    </p>
+  </section>
+
+  <!-- 使用 -->
+  <section class="section wrap" id="usage">
+    <h2 class="section-title">三步开始</h2>
+    <div class="steps">
+      <div class="step">
+        <div class="step-no">1</div>
+        <h3>下载安装</h3>
+        <p>从 GitHub Releases 下载 Windows <code>.exe</code> 或 macOS <code>.dmg</code>，双击安装，模型已内置。</p>
+      </div>
+      <div class="step">
+        <div class="step-no">2</div>
+        <h3>选中文字</h3>
+        <p>在任意应用中选中一段文字，按下 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>（macOS 为 <kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>）。</p>
+      </div>
+      <div class="step">
+        <div class="step-no">3</div>
+        <h3>即刻阅读</h3>
+        <p>译卡在鼠标处弹出，译文逐字流式呈现。切换目标语言即时重译，<kbd>Esc</kbd> 关闭。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 下载 -->
+  <section class="section wrap" id="download">
+    <h2 class="section-title">下载</h2>
+    <p class="section-sub">Windows 与 macOS 版本免费提供，MIT 开源，无需注册。</p>
+    <div class="dl-grid">
+      <div class="dl-card">
+        <div class="dl-os">Windows</div>
+        <div class="dl-ver">v0.1.0 · NSIS 安装程序 · 支持 Windows 10/11</div>
+        <ul class="dl-list">
+          <li>允许自定义安装目录</li>
+          <li>自动创建桌面与开始菜单快捷方式</li>
+          <li>卸载时可选清理模型缓存</li>
+        </ul>
+        <a class="btn btn-primary btn-block" href="https://github.com/liumengniu/LingoSnap/releases" target="_blank" rel="noopener">前往下载</a>
+      </div>
+      <div class="dl-card">
+        <div class="dl-os">macOS</div>
+        <div class="dl-ver">v0.1.0 · DMG 镜像 · 支持 macOS 11+</div>
+        <ul class="dl-list">
+          <li>提供 Apple Silicon 与 Intel 版本</li>
+          <li>未签名：首次打开请在「系统设置 → 隐私与安全性」点击「仍要打开」</li>
+          <li>跳过公证与代码签名</li>
+        </ul>
+        <a class="btn btn-primary btn-block" href="https://github.com/liumengniu/LingoSnap/releases" target="_blank" rel="noopener">前往下载</a>
+      </div>
+    </div>
+    <p class="note">
+      也可从源码运行：<code>npm install &amp;&amp; npm run model:pull &amp;&amp; npm run build &amp;&amp; npm start</code>
+    </p>
+  </section>
+
+  <!-- FAQ -->
+  <section class="section wrap" id="faq">
+    <h2 class="section-title">常见问题</h2>
+    <div class="faq">
+      <details>
+        <summary>完全离线吗？会不会上传我的文本？</summary>
+        <p>不会。LingoSnap 使用 node-llama-cpp 在你自己的进程内运行 GGUF 模型，没有任何网络请求。安装包自带模型，安装后即可断网使用。</p>
+      </details>
+      <details>
+        <summary>需要 API Key 或账号吗？</summary>
+        <p>都不需要。模型随安装包分发，零配置、零账单。</p>
+      </details>
+      <details>
+        <summary>会保存翻译历史吗？</summary>
+        <p>不会。项目定位为轻量、即开即用的工具，不存储任何翻译记录，选中的文本只存在于内存中。</p>
+      </details>
+      <details>
+        <summary>对硬件有要求吗？</summary>
+        <p>最低 4GB 内存 + 2 核 CPU，推荐 8GB 内存 + 4 核 CPU。默认纯 CPU 推理，任何机器都能跑；若有独立显卡，可在设置页切换为 GPU 加速。</p>
+      </details>
+      <details>
+        <summary>macOS 提示「无法验证开发者」怎么办？</summary>
+        <p>这是 Gatekeeper 的默认策略，不代表软件有病毒。右键点击「打开」，或在「系统设置 → 隐私与安全性」点击「仍要打开」。</p>
+      </details>
+      <details>
+        <summary>能用自己的模型吗？</summary>
+        <p>可以。设置页提供「选择本地文件」与「打开模型目录」，放入任意兼容的 GGUF 翻译模型即可。TranslateGemma 系列已内置专用适配。</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="section wrap cta-band">
+    <h2>让语言不再是你的天花板</h2>
+    <p>下载 LingoSnap，把选词、翻译、朗读装进一次按键里。</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="https://github.com/liumengniu/LingoSnap/releases" target="_blank" rel="noopener">免费下载</a>
+      <a class="btn btn-ghost" href="https://github.com/liumengniu/LingoSnap" target="_blank" rel="noopener">Star 项目</a>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <div class="foot-col">
+      <div class="brand">
+        <img src="assets/logo-512.png" alt="LingoSnap">
+        <span>LingoSnap</span>
+      </div>
+      <p>开源划词翻译桌面客户端。本地模型，完全离线。</p>
+    </div>
+    <div class="foot-col">
+      <h4>项目</h4>
+      <a href="https://github.com/liumengniu/LingoSnap" target="_blank" rel="noopener">源码仓库</a>
+      <a href="https://github.com/liumengniu/LingoSnap/releases" target="_blank" rel="noopener">Releases</a>
+      <a href="https://github.com/liumengniu/LingoSnap/issues" target="_blank" rel="noopener">问题反馈</a>
+    </div>
+    <div class="foot-col">
+      <h4>资源</h4>
+      <a href="https://github.com/liumengniu/LingoSnap#readme" target="_blank" rel="noopener">使用说明</a>
+      <a href="https://github.com/liumengniu/LingoSnap/blob/main/docs/PLAN.md" target="_blank" rel="noopener">开发计划</a>
+      <a href="https://github.com/liumengniu/LingoSnap/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+    </div>
+    <div class="foot-col">
+      <h4>English</h4>
+      <a href="https://liumengniu.github.io/LingoSnap/en/">Read this page in English</a>
+    </div>
+  </div>
+  <div class="wrap footer-bottom">
+    <span>© 2026 LingoSnap Contributors · MIT License</span>
+    <span>Built with Electron 45 · node-llama-cpp</span>
+  </div>
+</footer>
+
+</body>
+</html>

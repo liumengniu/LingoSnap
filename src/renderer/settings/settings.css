@@ -377,100 +377,6 @@ kbd {
   text-align: center;
 }
 
-/* —— 历史记录 —— */
-.btn-danger-ghost {
-  color: var(--danger);
-  border-color: transparent;
-  background: transparent;
-}
-
-.btn-danger-ghost:hover {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-
-.history-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.history-item {
-  padding: 11px 13px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  transition: border-color 0.14s ease;
-}
-
-.history-item:hover {
-  border-color: var(--border-strong);
-}
-
-.history-src {
-  font-size: 12.5px;
-  color: var(--text-subtle);
-  margin-bottom: 5px;
-  line-height: 1.5;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.history-tgt {
-  font-size: 13px;
-  color: var(--text);
-  line-height: 1.55;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.history-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-  font-size: 10.5px;
-  color: var(--text-faint);
-}
-
-.history-meta .lang-tag {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--bg-hover);
-}
-
-.history-meta .remove {
-  margin-left: auto;
-  border: none;
-  background: transparent;
-  color: var(--text-faint);
-  cursor: pointer;
-  font-size: 11px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-family: inherit;
-}
-
-.history-meta .remove:hover {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-
-.history-empty {
-  padding: 40px 0;
-  text-align: center;
-  font-size: 12.5px;
-  color: var(--text-faint);
-}
-
-.history-empty[hidden] {
-  display: none;
-}
-
 /* —— Toast —— */
 .toast {
   position: fixed;
@@ -656,6 +562,19 @@ kbd {
   font-size: 13px;
   font-weight: 600;
   color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.catalog-tag {
+  font-size: 10px;
+  font-weight: 500;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-hover);
+  color: var(--text-faint);
+  border: 1px solid var(--border);
 }
 
 .catalog-size {

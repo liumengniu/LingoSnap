@@ -22,13 +22,6 @@ const IPC = {
   /** 主 → 渲染：设置已变更 */
   settingsChanged: 'settings:changed',
 
-  /** 渲染 → 主：历史列表 */
-  historyList: 'history:list',
-  /** 渲染 → 主：清空历史 */
-  historyClear: 'history:clear',
-  /** 渲染 → 主：删除单条 */
-  historyRemove: 'history:remove',
-
   /** 渲染 → 主：写剪贴板 */
   clipboardWrite: 'clipboard:write',
   /** 渲染 → 主：测试模型可用性 */
@@ -65,6 +58,8 @@ const IPC = {
   modelPickFile: 'model:pick-file',
   /** 渲染 → 主：查询引擎状态 */
   engineStatus: 'engine:status',
+  /** 主 → 渲染：引擎状态已变更（加载中/就绪/失败） */
+  engineStatusChanged: 'engine:status-changed',
 };
 
 module.exports = { IPC };

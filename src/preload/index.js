@@ -25,11 +25,6 @@ const api = {
   setSettings: (patch) => ipcRenderer.invoke(IPC.settingsSet, patch),
   onSettingsChanged: (cb) => subscribe(IPC.settingsChanged, cb),
 
-  // —— 历史 ——
-  listHistory: () => ipcRenderer.invoke(IPC.historyList),
-  clearHistory: () => ipcRenderer.invoke(IPC.historyClear),
-  removeHistory: (id) => ipcRenderer.invoke(IPC.historyRemove, id),
-
   // —— 杂项 ——
   copyText: (text) => ipcRenderer.invoke(IPC.clipboardWrite, text),
   testProvider: () => ipcRenderer.invoke(IPC.providerTest),
@@ -52,6 +47,7 @@ const api = {
   openModelFolder: () => ipcRenderer.invoke(IPC.modelOpenFolder),
   pickModelFile: () => ipcRenderer.invoke(IPC.modelPickFile),
   getEngineStatus: () => ipcRenderer.invoke(IPC.engineStatus),
+  onEngineStatus: (cb) => subscribe(IPC.engineStatusChanged, cb),
 };
 
 contextBridge.exposeInMainWorld('lingo', api);

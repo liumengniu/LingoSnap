@@ -18,11 +18,8 @@ const el = {
   floatOnTop: $('floatOnTop'),
   launchAtLogin: $('launchAtLogin'),
   threads: $('threads'),
+  gpuLayers: $('gpuLayers'),
   hotkey: $('hotkey'),
-  historyList: $('historyList'),
-  historyEmpty: $('historyEmpty'),
-  historyCount: $('historyCount'),
-  clearHistoryBtn: $('clearHistoryBtn'),
   appVer: $('appVer'),
   toast: $('toast'),
 };
@@ -56,7 +53,11 @@ async function init() {
   await loadModels();
   await loadCatalog();
   await refreshEngineStatus();
-  await loadHistory();
+
+  // 引擎状态变化时实时刷新（如模型加载完成）
+  window.lingo.onEngineStatus((st) => {
+    applyEngineStatus(st);
+  });
 
   window.lingo.onDownloadProgress(({ id, received, total, progress }) => {
     const item = downloads.get(id);
@@ -108,6 +109,7 @@ function fillForm() {
   el.floatOnTop.checked = settings.floatOnTop;
   el.launchAtLogin.checked = settings.launchAtLogin;
   el.threads.value = settings.threads;
+  el.gpuLayers.value = String(settings.gpuLayers);
   el.hotkey.value = settings.hotkey;
 }
 
@@ -184,6 +186,13 @@ async function loadCatalog() {
     name.className = 'catalog-name';
     name.textContent = item.name;
 
+    if (item.optional) {
+      const tag = document.createElement('span');
+      tag.className = 'catalog-tag';
+      tag.textContent = '可选';
+      name.appendChild(tag);
+    }
+
     const size = document.createElement('span');
     size.className = 'catalog-size';
     size.textContent = item.sizeText;
@@ -245,6 +254,14 @@ async function loadCatalog() {
 /** 刷新引擎状态。 */
 async function refreshEngineStatus() {
   const st = await window.lingo.getEngineStatus();
+  applyEngineStatus(st);
+}
+
+/**
+ * 应用引擎状态到界面。
+ * @param {{state:string,message:string,modelPath?:string}} st
+ */
+function applyEngineStatus(st) {
   el.engineStatus.className = 'engine-status ' + st.state;
   let text = st.message;
   if (st.modelPath) {
@@ -280,6 +297,9 @@ function bindForm() {
   el.threads.addEventListener('change', () =>
     save({ threads: Math.max(0, Number(el.threads.value) || 0) })
   );
+  el.gpuLayers.addEventListener('change', () =>
+    save({ gpuLayers: Number(el.gpuLayers.value) })
+  );
 
   el.pickFileBtn.addEventListener('click', async () => {
     const res = await window.lingo.pickModelFile();
@@ -298,8 +318,6 @@ function bindForm() {
     await refreshEngineStatus();
     toast('已刷新');
   });
-
-  el.clearHistoryBtn.addEventListener('click', clearHistory);
 }
 
 /** 快捷键录制。 */
@@ -359,61 +377,6 @@ function bindHotkeyRecorder() {
       el.hotkey.value = '按下组合键…';
     }
   });
-}
-
-/** 加载历史记录。 */
-async function loadHistory() {
-  const items = await window.lingo.listHistory();
-  el.historyCount.textContent = items.length;
-  el.historyEmpty.hidden = items.length > 0;
-  el.historyList.innerHTML = '';
-
-  for (const item of items) {
-    const div = document.createElement('div');
-    div.className = 'history-item';
-
-    const src = document.createElement('div');
-    src.className = 'history-src';
-    src.textContent = item.source;
-
-    const tgt = document.createElement('div');
-    tgt.className = 'history-tgt';
-    tgt.textContent = item.target;
-
-    const meta = document.createElement('div');
-    meta.className = 'history-meta';
-
-    const langTag = document.createElement('span');
-    langTag.className = 'lang-tag';
-    langTag.textContent = `${item.sourceLang === 'auto' ? '自动' : item.sourceLang} → ${item.targetLang}`;
-    meta.appendChild(langTag);
-
-    const time = document.createElement('span');
-    time.textContent = new Date(item.createdAt).toLocaleString();
-    meta.appendChild(time);
-
-    const remove = document.createElement('button');
-    remove.className = 'remove';
-    remove.textContent = '删除';
-    remove.addEventListener('click', async () => {
-      await window.lingo.removeHistory(item.id);
-      loadHistory();
-    });
-    meta.appendChild(remove);
-
-    div.appendChild(src);
-    div.appendChild(tgt);
-    div.appendChild(meta);
-    el.historyList.appendChild(div);
-  }
-}
-
-/** 清空历史。 */
-async function clearHistory() {
-  if (!confirm('确定清空全部翻译历史？此操作不可撤销。')) return;
-  await window.lingo.clearHistory();
-  await loadHistory();
-  toast('历史记录已清空');
 }
 
 /** 轻提示。 */

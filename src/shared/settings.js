@@ -15,15 +15,13 @@ const DEFAULT_SETTINGS = {
   theme: 'system',
   /** 开机自启 */
   launchAtLogin: false,
-  /** 历史记录条数上限 */
-  historyLimit: 50,
   /** 译卡是否置顶 */
   floatOnTop: true,
   /** 朗读语音（留空用系统默认） */
   ttsVoice: '',
   /** 推理线程数（0 = 自动） */
   threads: 0,
-  /** GPU 卸载层数（-1 = 全部交给 GPU，0 = 纯 CPU） */
+  /** GPU 卸载层数：-1 = 全部交给 GPU，0 = 纯 CPU */
   gpuLayers: 0,
 };
 
@@ -66,7 +64,6 @@ function normalizeSettings(patch) {
   s.sourceLang = s.sourceLang || 'auto';
   s.targetLang = s.targetLang || 'zh-CN';
   s.theme = ['system', 'light', 'dark'].includes(s.theme) ? s.theme : 'system';
-  s.historyLimit = Math.max(10, Math.min(500, Number(s.historyLimit) || 50));
   s.hotkey = String(s.hotkey || DEFAULT_SETTINGS.hotkey);
   s.threads = Math.max(0, Math.min(64, Number(s.threads) || 0));
   s.gpuLayers = Math.max(-1, Math.min(999, Number(s.gpuLayers) || 0));

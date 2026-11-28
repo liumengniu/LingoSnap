@@ -20,15 +20,36 @@ if (!models.length) {
 const modelPath = path.join(modelDir, models[0]);
 console.log(`[test] 使用模型: ${models[0]}`);
 
-const { localEngine, buildPrompt, cleanupTranslation } = require('../src/main/local-engine.js');
+const { localEngine, buildHymtPrompt, cleanupTranslation } = require('../src/main/local-engine.js');
+const {
+  detectModelFamily,
+  isTranslateGemma,
+  buildTgContent,
+  toTgSourceCode,
+  toTgTargetCode,
+} = require('../src/main/model-adapter.js');
 
 (async () => {
-  // 1. prompt 构造
-  const p1 = buildPrompt('Hello', '简体中文');
+  // 1. prompt 构造（Hy-MT2 系）
+  const p1 = buildHymtPrompt('Hello', '简体中文');
   assert.ok(p1.includes('Hello'), 'prompt 应包含原文');
   assert.ok(p1.includes('简体中文'), 'prompt 应包含目标语言');
   assert.ok(p1.includes('不要额外解释'), 'prompt 应要求只输出译文');
   console.log('✓ prompt 构造正确');
+
+  // 1b. TranslateGemma 系列适配
+  assert.strictEqual(detectModelFamily('translategemma-4b-it.Q4_K_M.gguf'), 'translategemma');
+  assert.strictEqual(detectModelFamily('Hy-MT2-1.8B-Q4_K_M.gguf'), 'hymt2');
+  assert.ok(isTranslateGemma('translategemma-4b-it.IQ4_XS.gguf'), '应识别为 TranslateGemma');
+  assert.strictEqual(toTgTargetCode('zh-CN'), 'zh', '简体中文应映射到 zh');
+  assert.strictEqual(toTgTargetCode('en'), 'en');
+  assert.strictEqual(toTgSourceCode('auto'), 'en', '自动检测应有占位语言码');
+  const tgContent = buildTgContent('Hello', 'en', 'zh-CN');
+  assert.strictEqual(tgContent.type, 'text');
+  assert.strictEqual(tgContent.source_lang_code, 'en');
+  assert.strictEqual(tgContent.target_lang_code, 'zh');
+  assert.strictEqual(tgContent.text, 'Hello');
+  console.log('✓ TranslateGemma 适配正确');
 
   // 2. 输出清理
   assert.strictEqual(cleanupTranslation('"你好"', 'src'), '你好');

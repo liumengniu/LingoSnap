@@ -1,6 +1,8 @@
 ﻿# LingoSnap
 
 > 开源划词翻译桌面客户端 · **完全本地推理** · MIT License
+>
+> [English](./README_EN.md) · [官方站点 / Promo Site](https://liumengniu.github.io/LingoSnap/)
 
 选中任意文本，一键弹出译卡。**翻译全部在你的电脑上完成** —— 不联网、不需要 API Key、
 不按量计费，选中的文字永远不会离开本机。
@@ -23,6 +25,7 @@ LingoSnap 走另一条路：
 | 隐私 | 选中文本上传服务器 | **文本不出本机** |
 | 网络 | 必须联网 | **完全离线可用** |
 | 速度 | 取决于网速与排队 | **本地推理，秒级响应** |
+| API Key | 需要申请与配置 | **不需要** |
 
 模型基于 [腾讯混元 Hy-MT2 1.8B](https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF)（开源权重），
 通过 [node-llama-cpp](https://github.com/withcatai/node-llama-cpp) 在 CPU 上运行。
@@ -32,13 +35,14 @@ LingoSnap 走另一条路：
 
 ## 功能
 
-- **划词取词** — 全局快捷键取词，译卡跟随鼠标弹出
+- **划词取词** — 全局快捷键取词，译卡跟随鼠标弹出，不抢焦点
 - **流式翻译** — 逐字输出，实时看到译文
 - **完全离线** — 内置 Hy-MT2 翻译模型，零 API、零成本、零隐私泄露
-- **模型可换** — 设置页可下载更高精度版本，或手动放入任意 GGUF 模型
+- **模型可换** — 设置页可下载 Hy-MT2 / TranslateGemma 量化版本，或手动放入任意 GGUF 模型
 - **多语言** — 一键切换目标语言并即时重译
 - **朗读** — 基于 Web Speech API 的语音播报
-- **历史记录** — 最近 50 条翻译，随时回看与删除
+- **零存储** — 不保存任何翻译记录，即开即用、不留痕
+- **GPU 可选** — 默认纯 CPU 保证兼容，也可切到 GPU 加速
 - **深浅主题** — 跟随系统，或手动指定
 - **常驻托盘** — 开机自启，跨平台
 
@@ -81,10 +85,26 @@ npm run dev          # 监听文件变化并重建
 设置页 → **翻译模型**：
 
 - **已安装模型** — 列出内置与用户目录下的所有 GGUF 模型，点击「使用」即切换
-- **下载模型** — 提供 Hy-MT2 的 Q4_K_M / Q6_K / Q8_0 三个量化版本，支持断点续传
+- **下载模型** — 提供 Hy-MT2 的 Q4_K_M / Q6_K / Q8_0 三个量化版本，以及
+  [TranslateGemma 4B](https://huggingface.co/google/translategemma-4b-it)（谷歌最小的翻译模型，
+  IQ4_XS / Q4_K_M 两种量化，支持 55 种语言），全部支持断点续传
 - **选择本地文件 / 打开模型目录** — 可放入任意 GGUF 翻译模型
 
 模型查找优先级：**内置目录 → 用户数据目录 → 项目目录**。
+
+> **关于 TranslateGemma**：该系列模型使用官方 Jinja 模板，要求 user 消息必须是
+> 「只含一个元素」的结构化列表，且元素内需要 `source_lang_code` / `target_lang_code`
+> （ISO 639-1 码）。LingoSnap 已在 `src/main/model-adapter.js` 中内置该适配，
+> 切换模型即可直接使用，无需手工改提示词。
+
+### 4. 推理参数
+
+设置页 → **通用**：
+
+- **CPU 线程数** — `0` 为自动
+- **GPU 加速** — `纯 CPU`（默认，任何机器都能跑）/ `全部交给 GPU`（需要独立显卡）
+
+修改后应用会自动重新加载模型以生效。
 
 ## 硬件要求
 
@@ -95,17 +115,23 @@ npm run dev          # 监听文件变化并重建
 | 磁盘 | 约 2GB 可用空间（安装包 + 模型） |
 
 首次加载模型约需数秒（从磁盘读入内存），之后常驻内存，即时响应。
+TranslateGemma 4B 建议 8GB 以上内存。
 
 ## 构建安装包
 
 ```bash
-npm run dist:win     # Windows NSIS (x64 + arm64)
-npm run dist:mac     # macOS DMG + ZIP (x64 + arm64)
+npm run dist:win     # Windows NSIS（x64 或 arm64，按命令行 --x64 / --arm64 决定）
+npm run dist:mac     # macOS DMG + ZIP
 npm run dist:linux   # Linux AppImage
 npm run dist:all     # 当前平台全目标
 ```
 
 产物输出到 `release/`。模型通过 `extraResources` 打包进 `resources/models/`。
+
+> ⚠️ **Windows 必须按架构单独出包。** NSIS 编译器会把整个 payload mmap 进 32 位文件偏移
+> （约 2GB 上限），1.1GB 的模型 + 应用合并成双架构包会直接触发
+> `Internal compiler error #12345: error mmapping file ... is out of range`。
+> 因此 `electron-builder.yml` 中不写死 `arch`，由命令行 `--win --x64` / `--win --arm64` 决定。
 
 ### macOS 未签名说明
 
@@ -117,12 +143,13 @@ macOS 产物**不进行代码签名与公证**。首次打开时：
 
 ## GitHub Actions 自动编译
 
-仓库内置两个工作流，无需任何配置：
+仓库内置三个工作流，无需任何配置：
 
 | 工作流 | 触发条件 | 产物 |
 | --- | --- | --- |
 | `build.yml` | push 到 `main` / PR / 手动触发 | 各平台安装包，作为 workflow artifact |
 | `release.yml` | 推送 `v*` tag | 各平台安装包 + 自动创建 GitHub Release |
+| `pages.yml` | push 到 `main`（`site/` 变更时） | 部署官方宣发站点到 GitHub Pages |
 
 支持的构建矩阵：
 
@@ -146,6 +173,7 @@ src/
 ├── main/
 │   ├── index.js          主进程入口（托盘、快捷键、模型预加载）
 │   ├── local-engine.js   本地推理引擎（node-llama-cpp 封装）
+│   ├── model-adapter.js  模型适配层（Hy-MT2 / TranslateGemma 提示词分派）
 │   ├── model-manager.js  模型查找（内置/用户/项目目录）
 │   ├── model-downloader.js 模型下载（断点续传）
 │   ├── translator.js     翻译编排（长文本分段、错误处理）
@@ -155,6 +183,8 @@ src/
 │   ├── popup/   译卡悬浮窗
 │   └── settings/设置页
 └── shared/      主/渲染共用的常量与默认值
+
+site/           GitHub Pages 宣发站点（中英双语）
 ```
 
 安全基线：`contextIsolation: true`、`sandbox: true`、`nodeIntegration: false`、
@@ -171,7 +201,9 @@ npm run model:pull  # 下载翻译模型
 
 ## 路线图
 
-- [x] v1：划词取词 + 流式译卡 + 本地模型 + 设置页 + 历史记录
+- [x] v1：划词取词 + 流式译卡 + 本地模型 + 设置页
+- [x] v1：移除历史记录，零存储轻量化
+- [x] v1：TranslateGemma 4B 适配与下载
 - [ ] v2：原生取词钩子（选中即弹，无需快捷键）
 - [ ] v2：PDF 划词、OCR 图片取词
 - [ ] v2：更多 GGUF 翻译模型适配与自动量化

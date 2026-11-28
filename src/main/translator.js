@@ -2,6 +2,7 @@ const { localEngine } = require('./local-engine');
 const { settingsStore } = require('./settings-store');
 const { LANG_NAMES } = require('../shared/settings');
 const modelManager = require('./model-manager');
+const { isTranslateGemma, toTgSourceCode, toTgTargetCode } = require('./model-adapter');
 
 class TranslateError extends Error {
   constructor(message, hint) {
@@ -82,7 +83,10 @@ async function translate(text, opts = {}) {
   // 模型未加载 → 自动加载
   if (!localEngine.isReady) {
     try {
-      await localEngine.load(settings.modelPath);
+      await localEngine.load(settings.modelPath, {
+        threads: settings.threads,
+        gpuLayers: settings.gpuLayers,
+      });
     } catch (err) {
       throw new TranslateError(
         `模型加载失败：${err?.message ?? err}`,
@@ -95,14 +99,20 @@ async function translate(text, opts = {}) {
   const targetName = LANG_NAMES[targetLang] || targetLang;
   const sourceName = sourceLang && sourceLang !== 'auto' ? LANG_NAMES[sourceLang] || sourceLang : null;
 
+  // TranslateGemma 需要 ISO 639-1 语言码而非语言名称，单独准备一份
+  const isTg = isTranslateGemma(settings.modelPath);
+  const tgTarget = toTgTargetCode(targetLang);
+  const tgSource = toTgSourceCode(sourceLang);
+
   const parts = needsChunking(text) ? splitText(text) : [text];
   let full = '';
 
   for (let i = 0; i < parts.length; i++) {
     if (i > 0) opts.onChunk?.('\n\n');
     const chunk = await localEngine.translate(parts[i], {
-      targetLang: targetName,
-      sourceLang: sourceName,
+      // TranslateGemma 走 ISO 码路径，其余模型走语言名称路径
+      targetLang: isTg ? tgTarget : targetName,
+      sourceLang: isTg ? tgSource : sourceName,
       signal: opts.signal,
       onChunk: opts.onChunk,
     });
@@ -145,7 +155,10 @@ async function testProvider() {
   }
 
   try {
-    const res = await localEngine.load(settings.modelPath);
+    const res = await localEngine.load(settings.modelPath, {
+      threads: settings.threads,
+      gpuLayers: settings.gpuLayers,
+    });
     return {
       ok: true,
       message: res.reused ? '模型已就绪' : '模型加载成功',

@@ -4,6 +4,22 @@ const path = require('node:path');
 const SETTINGS_HTML = path.join(__dirname, '../renderer/settings/index.html');
 const PRELOAD = path.join(__dirname, '../preload/index.js');
 
+/**
+ * 解析应用图标。
+ * - 打包后：build/ 被复制到 resources/build 下
+ * - 开发模式：项目根目录 build/
+ *
+ * @param {'png'|'ico'} [ext] 图标格式。
+ *   托盘用 PNG（支持透明通道），窗口图标在 Windows 上必须用 ICO，
+ *   否则会退回 Electron 默认图标。
+ */
+function appIconPath(ext = 'png') {
+  const file = ext === 'ico' ? 'icon.ico' : 'icon.png';
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'build', file)
+    : path.join(__dirname, '../../build', file);
+}
+
 let settingsWin = null;
 
 /** 打开设置窗口（单例复用）。 */
@@ -21,6 +37,9 @@ function openSettingsWindow() {
     minHeight: 520,
     show: false,
     title: 'LingoSnap 设置',
+    // 开发模式下窗口默认沿用 Electron 图标，必须显式指定本项目图标
+    // Windows 只认 .ico，PNG 会导致退回默认 Electron 图标
+    icon: appIconPath(process.platform === 'win32' ? 'ico' : 'png'),
     backgroundColor: '#f6f7f9',
     autoHideMenuBar: true,
     webPreferences: {
@@ -56,9 +75,13 @@ function getSettingsWindow() {
  * @param {{onPick:Function,onSettings:Function,onQuit:Function}} handlers
  */
 function createTray(handlers) {
-  const iconPath = path.join(__dirname, '../../build/icon.png');
-  let image = nativeImage.createFromPath(iconPath);
-  if (!image.isEmpty()) image = image.resize({ width: 18, height: 18 });
+  let image = nativeImage.createFromPath(appIconPath());
+  if (image.isEmpty()) {
+    // 兜底：图标缺失时用空图标，避免抛异常导致托盘创建失败
+    image = nativeImage.createEmpty();
+  } else {
+    image = image.resize({ width: 18, height: 18 });
+  }
 
   const tray = new Tray(image);
   tray.setToolTip('LingoSnap · 划词翻译');

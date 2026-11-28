@@ -1,4 +1,6 @@
 const { app, Menu, nativeTheme } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
 const { settingsStore } = require('./settings-store');
 const { registerIpcHandlers, pickAndShow } = require('./ipc-handlers');
 const { registerHotkey, unregisterHotkey } = require('./shortcuts');
@@ -10,6 +12,26 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
   process.exit(0);
+}
+
+/**
+ * 清理历史记录遗留数据。
+ * 本项目定位为「即开即用、不存储」的轻量工具，不保留任何翻译记录。
+ * 升级自早期版本的用户，其本地历史文件会被主动删除。
+ */
+function purgeLegacyHistory() {
+  const dir = app.getPath('userData');
+  for (const name of ['lingosnap-history.json', 'lingosnap-history.json.corrupt']) {
+    const file = path.join(dir, name);
+    try {
+      if (fs.existsSync(file)) {
+        fs.unlinkSync(file);
+        console.log('[privacy] 已删除历史记录文件:', name);
+      }
+    } catch {
+      /* ignore */
+    }
+  }
 }
 
 app.on('second-instance', () => openSettingsWindow());
@@ -27,7 +49,7 @@ function setupTray() {
   });
 }
 
-function onSettingsChanged(next) {
+function onSettingsChanged(next, prev) {
   const res = registerHotkey(pickAndShow);
   if (!res.ok) {
     console.warn('[shortcut]', res.message);
@@ -36,6 +58,12 @@ function onSettingsChanged(next) {
   }
   nativeTheme.themeSource = next.theme === 'system' ? 'system' : next.theme;
   trayRef?.refresh();
+
+  // 推理参数变了 → 需要重新加载模型才能生效
+  if (prev && (prev.threads !== next.threads || prev.gpuLayers !== next.gpuLayers)) {
+    console.log('[model] 推理参数已变更，重新加载模型');
+    preloadModel();
+  }
 }
 
 /**
@@ -56,7 +84,10 @@ async function preloadModel() {
 
   try {
     console.log('[model] 正在加载:', modelPath);
-    await localEngine.load(modelPath);
+    await localEngine.load(modelPath, {
+      threads: settings.threads,
+      gpuLayers: settings.gpuLayers,
+    });
     console.log('[model] 加载完成');
   } catch (err) {
     console.warn('[model] 预加载失败:', err?.message ?? err);
@@ -66,6 +97,8 @@ async function preloadModel() {
 app.whenReady().then(() => {
   const theme = settingsStore.get().theme;
   nativeTheme.themeSource = theme === 'system' ? 'system' : theme;
+
+  purgeLegacyHistory();
 
   try {
     app.setLoginItemSettings({

@@ -36,6 +36,26 @@ const MODEL_CATALOG = [
     size: 1792 * 1024 * 1024,
     description: '8bit 量化，最高质量，适合内存充足的机器。',
   },
+  {
+    id: 'translategemma-4b-iq4xs',
+    name: 'TranslateGemma 4B IQ4_XS',
+    file: 'translategemma-4b-it.IQ4_XS.gguf',
+    url: 'https://huggingface.co/mradermacher/translategemma-4b-it-GGUF/resolve/main/translategemma-4b-it.IQ4_XS.gguf',
+    size: 2174 * 1024 * 1024,
+    description:
+      '谷歌 TranslateGemma 4B（最小的翻译模型），IQ4_XS 量化，体积最小。需 8GB 以上内存，支持 55 种语言。',
+    optional: true,
+  },
+  {
+    id: 'translategemma-4b-q4km',
+    name: 'TranslateGemma 4B Q4_K_M',
+    file: 'translategemma-4b-it.Q4_K_M.gguf',
+    url: 'https://huggingface.co/mradermacher/translategemma-4b-it-GGUF/resolve/main/translategemma-4b-it.Q4_K_M.gguf',
+    size: 2374.6 * 1024 * 1024,
+    description:
+      '谷歌 TranslateGemma 4B，Q4_K_M 量化，质量与速度平衡。需 8GB 以上内存，支持 55 种语言。',
+    optional: true,
+  },
 ];
 
 /** 进行中的下载任务（按模型 id 索引）。 */

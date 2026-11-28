@@ -27,7 +27,6 @@ app.whenReady().then(async () => {
     theme: 'light',
     floatOnTop: true,
     ttsVoice: '',
-    historyLimit: 50,
   }));
   ipcMain.handle('translate:start', () => ({ id: 'test' }));
   ipcMain.handle('translate:cancel', () => true);

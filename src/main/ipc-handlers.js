@@ -1,12 +1,11 @@
 const { ipcMain, clipboard, app, dialog, shell } = require('electron');
 const { IPC } = require('../shared/ipc');
 const { settingsStore } = require('./settings-store');
-const { history } = require('./history');
 const { translate, testProvider, TranslateError } = require('./translator');
 const { popupManager } = require('./popup-manager');
 const { readSelectedText } = require('./picker');
 const { openSettingsWindow, getSettingsWindow } = require('./tray');
-const { localEngine } = require('./local-engine');
+const { localEngine, onStatusChange } = require('./local-engine');
 const modelManager = require('./model-manager');
 const { downloadModel, cancelDownload, MODEL_CATALOG } = require('./model-downloader');
 
@@ -48,7 +47,6 @@ function registerIpcHandlers(deps = {}) {
           text: full,
           elapsedMs: Date.now() - started,
         });
-        history.add({ source: text, target: full, sourceLang, targetLang });
       })
       .catch((err) => {
         if (controller.signal.aborted) {
@@ -67,20 +65,11 @@ function registerIpcHandlers(deps = {}) {
   ipcMain.handle(IPC.settingsGet, () => settingsStore.get());
 
   ipcMain.handle(IPC.settingsSet, (_e, patch) => {
+    const prev = settingsStore.get();
     const next = settingsStore.set(patch || {});
     popupManager.applyFloatOnTop();
-    deps.onSettingsChanged?.(next);
+    deps.onSettingsChanged?.(next, prev);
     return next;
-  });
-
-  ipcMain.handle(IPC.historyList, () => history.list());
-  ipcMain.handle(IPC.historyClear, () => {
-    history.clear();
-    return true;
-  });
-  ipcMain.handle(IPC.historyRemove, (_e, id) => {
-    history.remove(id);
-    return true;
   });
 
   ipcMain.handle(IPC.clipboardWrite, async (_e, text) => {
@@ -139,6 +128,7 @@ function registerIpcHandlers(deps = {}) {
       size: m.size,
       sizeText: modelManager.formatBytes(m.size),
       description: m.description,
+      optional: Boolean(m.optional),
     }))
   );
 
@@ -161,15 +151,18 @@ function registerIpcHandlers(deps = {}) {
 
   ipcMain.handle(IPC.modelLoad, async (_e, modelPath) => {
     const target = modelPath || settingsStore.get().modelPath;
-    try {
-      const res = await localEngine.load(target);
-      const next = settingsStore.set({ modelPath: res.path });
-      deps.onSettingsChanged?.(next);
-      return { ok: true, ...res };
-    } catch (err) {
-      return { ok: false, error: String(err?.message ?? err) };
-    }
-  });
+  try {
+    const res = await localEngine.load(target, {
+      threads: settingsStore.get().threads,
+      gpuLayers: settingsStore.get().gpuLayers,
+    });
+    const next = settingsStore.set({ modelPath: res.path });
+    deps.onSettingsChanged?.(next);
+    return { ok: true, ...res };
+  } catch (err) {
+    return { ok: false, error: String(err?.message ?? err) };
+  }
+});
 
   ipcMain.handle(IPC.modelOpenFolder, () => {
     const dir = modelManager.ensureUserModelsDir();
@@ -196,6 +189,17 @@ function registerIpcHandlers(deps = {}) {
     ...localEngine.status,
     modelPath: localEngine.modelPath,
   }));
+
+  // 引擎状态变化时主动推送给设置窗口，避免 UI 卡在「正在加载…」
+  onStatusChange((st) => {
+    const win = getSettingsWindow();
+    if (win && !win.isDestroyed()) {
+      win.webContents.send(IPC.engineStatusChanged, {
+        ...st,
+        modelPath: localEngine.modelPath,
+      });
+    }
+  });
 }
 
 module.exports = { registerIpcHandlers, pickAndShow };

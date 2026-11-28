@@ -25,8 +25,7 @@ v1 只做一件事，但把它做到**体验优秀**（对标 Pot / 沉浸式翻
 | 快捷键自定义 | ✅ | |
 | 深色 / 浅色主题跟随系统 | ✅ | |
 | 托盘常驻 + 开机自启 | ✅ | |
-| **历史记录面板** | ✅ | 最近 50 条，可点击重译 |
-| **模型配置界面（设置页）** | ✅ | Base URL / 模型名 / API Key |
+| **模型配置界面（设置页）** | ✅ | 本地模型路径 / 下载 / 推理参数 |
 | 内置 Hy-MT2 模型（随安装包分发） | ✅ | 装完即用，零配置零成本 |
 | ~~PDF 划词~~ | ⛔ | PDF 需额外实现，v2 |
 | ~~取词历史云同步~~ | ⛔ | v2 |
@@ -79,7 +78,7 @@ v1 采用 **全局快捷键 + 剪贴板** 组合取词：
 │                      渲染进程 (renderer)                      │
 │  ┌────────────────────────┐  ┌──────────────────────────┐    │
 │  │ popup/index.js          │  │ settings/index.js        │    │
-│  │ 译卡：原文/译文/操作栏   │  │ 设置页：模型/快捷键/历史  │    │
+│  │ 译卡：原文/译文/操作栏   │  │ 设置页：模型/通用/快捷键  │    │
 │  └────────────────────────┘  └──────────────────────────┘    │
 └──────────────────────────────────────────────────────────────┘
 ```
@@ -103,7 +102,7 @@ v1 采用 **全局快捷键 + 剪贴板** 组合取词：
    ↓
 渲染进程: 完成 → 渲染译文 + 启用「复制 / 朗读 / 换语言」按钮
    ↓
-主进程: 写入历史 (JsonStore)
+主进程: 不写入任何记录（零存储设计，译文只存在于内存中）
 ```
 
 ### 3.2 进程职责划分
@@ -150,7 +149,6 @@ LingoSnap/
 │   │   ├── model-manager.js    # 模型查找（内置/用户/项目目录）
 │   │   ├── model-downloader.js # 模型下载（断点续传）
 │   │   ├── settings-store.js  # 设置读写
-│   │   ├── history.js         # 历史记录读写
 │   │   ├── tray.js              # 托盘菜单
 │   │   ├── shortcuts.js         # 全局快捷键注册
 │   │   ├── menu.js              # 应用菜单
@@ -191,9 +189,6 @@ LingoSnap/
   translate:cancel    { id }
   settings:get        → Settings
   settings:set        { patch } → Settings
-  history:list        → HistoryEntry[]
-  history:clear       → void
-  history:remove      { id } → void
   clipboard:write     { text } → void
   shell:openExternal  { url } → void
   app:getInfo         → { version, platform }
@@ -214,7 +209,7 @@ LingoSnap/
 │ ▍译文（流式追加，浅色/深色自适应）           │
 │  敏捷的棕色狐狸跳过了懒狗。                  │
 ├────────────────────────────────────────────┤
-│ [复制] [🔊朗读] [换语言▾] [历史] [✕关闭]      │  ← 底部操作栏
+│ [复制] [🔊朗读] [换语言▾] [✕关闭]      │  ← 底部操作栏
 └────────────────────────────────────────────┘
 ```
 
@@ -300,9 +295,10 @@ Hy-MT2 是混元专用翻译模型，对中文指令的遵循度明显优于英�
 | `hotkey` | string | `Ctrl+Shift+D` / `Cmd+Shift+D` | 取词快捷键 |
 | `theme` | string | `'system'` | `system` / `light` / `dark` |
 | `launchAtLogin` | boolean | `false` | 开机自启 |
-| `historyLimit` | number | `50` | 历史条数上限 |
 | `ttsVoice` | string | `''` | 朗读语音 |
 | `floatOnTop` | boolean | `true` | 译卡置顶 |
+| `threads` | number | `0` | 推理线程数（0 = 自动） |
+| `gpuLayers` | number | `0` | GPU 卸载层数（-1 = 全量 GPU，0 = 纯 CPU） |
 | `screenshotOCR` | boolean | `false` | 预留 |
 
 ---
@@ -354,14 +350,12 @@ Hy-MT2 是混元专用翻译模型，对中文指令的遵循度明显优于英�
 - [x] 复制 / 朗读 / 换语言 / 关闭
 
 ### M4 — 设置页
-- [x] 模型配置（Base URL / 模型 / Key）
+- [x] 本地模型管理（路径 / 下载 / 切换）
 - [x] 语言偏好 + 主题
 - [x] 快捷键自定义
-- [x] 历史记录面板
+- [x] 推理参数（线程数 / GPU 卸载层数）
 - [x] 开机自启 + 开机自启/退出
-
-### M4 — 设置页
-- [x] 开机自启 + 开机自启/退出
+- [x] 移除历史记录面板（零存储轻量化）
 
 ### M5 — 打包与 CI
 - [x] 校准 `electron-builder.yml`
@@ -413,6 +407,18 @@ Hy-MT2 是混元专用翻译模型，对中文指令的遵循度明显优于英�
   1. Electron 单独写 `Ctrl` 在 macOS 上是非法 accelerator，会**静默注册失败**
   2. 用户快捷键可能被其他软件占用（如某些 IDE、录屏工具），若无兜底则应用完全无法取词
 - **代价**：占用时实际生效的组合与用户设置不一致，需在托盘菜单中显示真实生效值
+
+### ADR-007：完全移除历史记录，做零存储轻量化
+- **决策**：删除 `src/main/history.js`、相关 IPC 频道、设置页历史面板与 `historyLimit` 设置项
+- **理由**：项目定位是「即开即用、不存储」的轻量划词工具。翻译记录属于敏感内容，留在磁盘上与「文本不出本机」的隐私承诺相矛盾
+- **附带**：升级时主动删除旧版本遗留的 `lingosnap-history.json` 文件
+- **代价**：用户无法回看历史译文（如需回看可自行复制）
+
+### ADR-008：TranslateGemma 用自有 Jinja 渲染 + Completion 续写
+- **决策**：在 `src/main/model-adapter.js` 中按模型系列分派提示词；TranslateGemma 系列不走 `LlamaChatSession`，而是用 `@huggingface/jinja` 的 `Template` 自行渲染官方 chat template，再交给 `LlamaCompletion.generateCompletion()`
+- **理由**：TranslateGemma 的模板要求 user 消息的 content 是「只含一个元素」的列表，且元素内必须携带 `source_lang_code` / `target_lang_code`（ISO 639-1 码）。node-llama-cpp 的 `LlamaChatSession` 会把 content 压成字符串，无法满足该约束
+- **代价**：多一个直接依赖 `@huggingface/jinja`（约 100KB），且需自行做 EOG/停止词处理
+- **收益**：TranslateGemma 4B（谷歌最小的翻译模型）开箱即用，用户在设置页点下载即可
 
 ---
 
