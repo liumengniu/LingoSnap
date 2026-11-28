@@ -27,18 +27,19 @@ const DEFAULT_SETTINGS = {
 
 /** 支持的目标语言列表（用于设置页与译卡快捷切换）。 */
 const LANGUAGES = [
+  // short 为译卡底部切换按钮上显示的中文简称，统一单字，视觉整齐。
   { code: 'zh-CN', label: '简体中文', short: '中' },
   { code: 'zh-TW', label: '繁體中文', short: '繁' },
-  { code: 'en', label: 'English', short: 'EN' },
+  { code: 'en', label: 'English', short: '英' },
   { code: 'ja', label: '日本語', short: '日' },
-  { code: 'ko', label: '한국어', short: '한' },
-  { code: 'fr', label: 'Français', short: 'FR' },
-  { code: 'de', label: 'Deutsch', short: 'DE' },
-  { code: 'es', label: 'Español', short: 'ES' },
-  { code: 'ru', label: 'Русский', short: 'RU' },
-  { code: 'pt', label: 'Português', short: 'PT' },
-  { code: 'it', label: 'Italiano', short: 'IT' },
-  { code: 'ar', label: 'العربية', short: 'AR' },
+  { code: 'ko', label: '한국어', short: '韩' },
+  { code: 'fr', label: 'Français', short: '法' },
+  { code: 'de', label: 'Deutsch', short: '德' },
+  { code: 'es', label: 'Español', short: '西' },
+  { code: 'ru', label: 'Русский', short: '俄' },
+  { code: 'pt', label: 'Português', short: '葡' },
+  { code: 'it', label: 'Italiano', short: '意' },
+  { code: 'ar', label: 'العربية', short: '阿' },
 ];
 
 /** 语言码 → 提示词中的语言名称（与模型沟通用中文/英文名）。 */
