@@ -41,7 +41,8 @@ function openSettingsWindow() {
     // Windows 只认 .ico，PNG 会导致退回默认 Electron 图标
     icon: appIconPath(process.platform === 'win32' ? 'ico' : 'png'),
     backgroundColor: '#f6f7f9',
-    autoHideMenuBar: true,
+    // 不要自动隐藏菜单栏，否则 Windows 上看不到「文件」菜单
+    autoHideMenuBar: false,
     webPreferences: {
       preload: PRELOAD,
       contextIsolation: true,
@@ -111,7 +112,11 @@ function createTray(handlers) {
   };
 
   refresh();
-  tray.on('click', () => handlers.onPick());
+
+  // 单击托盘 → 显示客户端窗口。
+  // 之前这里绑定的是「取词翻译」，导致启动后窗口永远不出现，
+  // 用户只能靠双击才能看到客户端，交互非常反直觉。
+  tray.on('click', () => handlers.onSettings());
   tray.on('double-click', () => handlers.onSettings());
 
   return { tray, refresh };

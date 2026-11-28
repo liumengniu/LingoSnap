@@ -54,6 +54,8 @@ const IPC = {
   modelLoad: 'model:load',
   /** 渲染 → 主：打开模型文件夹 */
   modelOpenFolder: 'model:open-folder',
+  /** 渲染 → 主：删除本地模型 */
+  modelDelete: 'model:delete',
   /** 渲染 → 主：选择本地模型文件 */
   modelPickFile: 'model:pick-file',
   /** 渲染 → 主：查询引擎状态 */

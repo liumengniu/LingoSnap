@@ -117,6 +117,7 @@ function registerIpcHandlers(deps = {}) {
       size: m.size,
       sizeText: modelManager.formatBytes(m.size),
       source: m.source,
+      deletable: Boolean(m.deletable),
     }))
   );
 
@@ -168,6 +169,29 @@ function registerIpcHandlers(deps = {}) {
     const dir = modelManager.ensureUserModelsDir();
     shell.openPath(dir);
     return { ok: true, dir };
+  });
+
+  // 删除本地模型（仅限下载到用户目录的模型）
+  ipcMain.handle(IPC.modelDelete, async (_e, modelPath) => {
+    const target = String(modelPath || '');
+    if (!target) return { ok: false, error: '未指定模型' };
+
+    try {
+      const res = modelManager.deleteModel(target);
+      if (!res.ok) return res;
+
+      // 删掉的正是当前使用的模型 → 卸载引擎并清空设置
+      const current = settingsStore.get().modelPath;
+      if (current && modelManager.resolveModelPath(current) === res.path) {
+        await localEngine.dispose();
+        settingsStore.set({ modelPath: '' });
+      }
+
+      deps.onSettingsChanged?.(settingsStore.get());
+      return { ok: true, freed: res.freed, freedText: modelManager.formatBytes(res.freed) };
+    } catch (err) {
+      return { ok: false, error: String(err?.message ?? err) };
+    }
   });
 
   ipcMain.handle(IPC.modelPickFile, async () => {

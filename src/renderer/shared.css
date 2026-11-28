@@ -107,6 +107,17 @@ body {
   border-color: transparent;
 }
 
+.btn.btn-danger {
+  color: var(--danger);
+  border-color: var(--danger-soft);
+}
+
+.btn.btn-danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
 .btn.btn-sm {
   padding: 3px 8px;
   font-size: 11px;

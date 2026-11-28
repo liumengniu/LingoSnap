@@ -251,6 +251,31 @@ kbd {
 .note { font-size: .9rem; color: var(--fg-dim); background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
 
 /* faq */
+.shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 22px;
+}
+.shot {
+  margin: 0;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+}
+.shot img {
+  width: 100%;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: #1a1d21;
+}
+.shot figcaption {
+  margin-top: 11px;
+  font-size: .86rem;
+  color: var(--fg-dim);
+  text-align: center;
+}
+
 .faq details {
   background: var(--bg-soft);
   border: 1px solid var(--border);

@@ -62,6 +62,8 @@ function listModels() {
           size: st.size,
           modified: st.mtimeMs,
           source: dir === bundledModelsDir() ? 'bundled' : 'user',
+          // 只有下载到用户目录的模型才能删除，内置模型不可动
+          deletable: isDeletable(full),
         });
       } catch {
         /* 忽略无法访问的文件 */
@@ -104,6 +106,68 @@ function ensureUserModelsDir() {
   return dir;
 }
 
+/**
+ * 判断模型文件是否可删除。
+ *
+ * 只有「用户模型目录」下的文件可以删除：
+ * - 内置模型属于安装包内容，删除后无法恢复
+ * - 项目目录（开发模式）里的模型是开发者自己的文件，不应被应用删掉
+ *
+ * 同时要求是 .gguf 文件，避免误删同目录下的其它文件。
+ *
+ * @param {string} modelPath
+ * @returns {boolean}
+ */
+function isDeletable(modelPath) {
+  if (!modelPath) return false;
+  const resolved = resolveModelPath(modelPath);
+  if (!resolved) return false;
+  if (!resolved.toLowerCase().endsWith('.gguf')) return false;
+
+  const dir = userModelsDir();
+  const rel = path.relative(dir, resolved);
+  // 必须真的位于用户模型目录内部（防止 ../ 越界）
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return false;
+  return true;
+}
+
+/**
+ * 删除本地模型文件（仅限用户模型目录下的 .gguf）。
+ *
+ * 同时清理下载过程中的 .part 临时文件。
+ *
+ * @param {string} modelPath
+ * @returns {{ok:boolean, error?:string, freed?:number}}
+ */
+function deleteModel(modelPath) {
+  const resolved = resolveModelPath(modelPath);
+  if (!resolved) return { ok: false, error: '模型文件不存在' };
+  if (!isDeletable(resolved)) {
+    return { ok: false, error: '内置模型不可删除，只能删除下载到用户目录的模型' };
+  }
+
+  let freed = 0;
+  try {
+    freed = fs.statSync(resolved).size;
+    fs.unlinkSync(resolved);
+  } catch (err) {
+    return { ok: false, error: String(err?.message ?? err) };
+  }
+
+  // 清理残留的下载临时文件
+  const part = `${resolved}.part`;
+  try {
+    if (fs.existsSync(part)) {
+      freed += fs.statSync(part).size;
+      fs.unlinkSync(part);
+    }
+  } catch {
+    /* ignore */
+  }
+
+  return { ok: true, freed, path: resolved };
+}
+
 /** 人类可读的体积。 */
 function formatBytes(bytes) {
   if (!bytes) return '0 B';
@@ -120,5 +184,7 @@ module.exports = {
   listModels,
   resolveModelPath,
   ensureUserModelsDir,
+  isDeletable,
+  deleteModel,
   formatBytes,
 };

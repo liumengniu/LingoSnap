@@ -45,6 +45,7 @@ const api = {
   onDownloadProgress: (cb) => subscribe(IPC.modelDownloadProgress, cb),
   loadModel: (path) => ipcRenderer.invoke(IPC.modelLoad, path),
   openModelFolder: () => ipcRenderer.invoke(IPC.modelOpenFolder),
+  deleteModel: (path) => ipcRenderer.invoke(IPC.modelDelete, path),
   pickModelFile: () => ipcRenderer.invoke(IPC.modelPickFile),
   getEngineStatus: () => ipcRenderer.invoke(IPC.engineStatus),
   onEngineStatus: (cb) => subscribe(IPC.engineStatusChanged, cb),

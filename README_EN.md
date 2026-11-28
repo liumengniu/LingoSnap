@@ -14,6 +14,26 @@ leaves the device.
 
 ---
 
+## Screenshots
+
+**Translation card** — select text anywhere and the card pops up at your cursor, streaming the translation word by word:
+
+![Translation card](./docs/images/popup-card.png)
+
+**Settings · Translation model** — installed models, one-click downloads and disk usage at a glance:
+
+![Settings - Translation model](./docs/images/settings-model.png)
+
+**Settings · General** — target language, theme and inference options (threads / GPU offloading):
+
+![Settings - General](./docs/images/settings-general.png)
+
+**Settings · Shortcut** — click the field and press your combination to record it:
+
+![Settings - Shortcut](./docs/images/settings-shortcut.png)
+
+---
+
 ## Why local models
 
 Almost every selection-translation tool on the market goes through a cloud API — which means

@@ -155,11 +155,13 @@ app.whenReady().then(() => {
     if (res.fallback) console.warn('[shortcut]', res.message);
   }
 
-  // 没有可用模型 → 打开设置页引导下载
-  if (!modelManager.listModels().length) {
-    setTimeout(() => openSettingsWindow(), 600);
-  } else {
-    // 后台预加载模型，不阻塞界面
+  // 启动即显示客户端窗口（设置页）。
+  // 之前只在「没有模型」时才打开窗口，导致有模型时启动后毫无反馈，
+  // 用户只能从托盘双击才能看到界面。
+  setTimeout(() => openSettingsWindow(), 300);
+
+  // 后台预加载模型，不阻塞界面
+  if (modelManager.listModels().length) {
     preloadModel();
   }
 });

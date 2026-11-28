@@ -9,6 +9,13 @@ const el = {
   pickFileBtn: $('pickFileBtn'),
   openFolderBtn: $('openFolderBtn'),
   reloadModelsBtn: $('reloadModelsBtn'),
+  deleteModelBtn: $('deleteModelBtn'),
+  deleteModal: $('deleteModal'),
+  deleteModalBackdrop: $('deleteModalBackdrop'),
+  deleteModelList: $('deleteModelList'),
+  deleteModelEmpty: $('deleteModelEmpty'),
+  deleteCancelBtn: $('deleteCancelBtn'),
+  deleteConfirmBtn: $('deleteConfirmBtn'),
   engineStatus: $('engineStatus'),
   engineText: $('engineText'),
   targetLang: $('targetLang'),
@@ -27,6 +34,11 @@ const el = {
 let settings = null;
 let recording = false;
 const downloads = new Map();
+
+/** 可删除的模型（来自用户目录），供删除对话框使用。 */
+let deletableModels = [];
+/** 删除对话框中当前选中的模型路径。 */
+let deleteTarget = null;
 
 /** 保存设置（防抖）。 */
 let saveTimer = null;
@@ -120,6 +132,9 @@ async function loadModels() {
   el.modelEmpty.hidden = models.length > 0;
 
   const current = settings.modelPath;
+
+  // 记住可删除的模型，供删除对话框使用
+  deletableModels = models.filter((m) => m.deletable);
 
   for (const m of models) {
     const row = document.createElement('div');
@@ -318,6 +333,94 @@ function bindForm() {
     await refreshEngineStatus();
     toast('已刷新');
   });
+
+  el.deleteModelBtn.addEventListener('click', openDeleteModal);
+  el.deleteCancelBtn.addEventListener('click', closeDeleteModal);
+  el.deleteModalBackdrop.addEventListener('click', closeDeleteModal);
+  el.deleteConfirmBtn.addEventListener('click', confirmDelete);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !el.deleteModal.hidden) closeDeleteModal();
+  });
+}
+
+/**
+ * 打开「删除模型」对话框。
+ * 大模型 GGUF 动辄数 GB，用户需要能主动回收磁盘空间。
+ */
+function openDeleteModal() {
+  deleteTarget = null;
+  el.deleteModelList.innerHTML = '';
+  el.deleteConfirmBtn.disabled = true;
+
+  if (!deletableModels.length) {
+    el.deleteModelEmpty.hidden = false;
+    el.deleteModelList.hidden = true;
+    el.deleteModal.hidden = false;
+    return;
+  }
+
+  el.deleteModelEmpty.hidden = true;
+  el.deleteModelList.hidden = false;
+
+  for (const m of deletableModels) {
+    const item = document.createElement('div');
+    item.className = 'modal-item';
+
+    const info = document.createElement('div');
+    info.className = 'modal-item-info';
+
+    const name = document.createElement('div');
+    name.className = 'modal-item-name';
+    name.textContent = m.name;
+
+    const meta = document.createElement('div');
+    meta.className = 'modal-item-meta';
+    meta.textContent = `${m.sizeText} · 可释放 ${m.sizeText}`;
+
+    info.appendChild(name);
+    info.appendChild(meta);
+    item.appendChild(info);
+
+    item.addEventListener('click', () => {
+      deleteTarget = m.path;
+      el.deleteModelList.querySelectorAll('.modal-item').forEach((n) => {
+        n.classList.remove('selected');
+      });
+      item.classList.add('selected');
+      el.deleteConfirmBtn.disabled = false;
+    });
+
+    el.deleteModelList.appendChild(item);
+  }
+
+  el.deleteModal.hidden = false;
+}
+
+function closeDeleteModal() {
+  el.deleteModal.hidden = true;
+  deleteTarget = null;
+}
+
+/** 执行删除。 */
+async function confirmDelete() {
+  if (!deleteTarget) return;
+  const target = deleteTarget;
+  el.deleteConfirmBtn.disabled = true;
+  el.deleteConfirmBtn.textContent = '删除中…';
+
+  const res = await window.lingo.deleteModel(target);
+  el.deleteConfirmBtn.textContent = '删除';
+
+  if (!res.ok) {
+    toast('删除失败：' + (res.error || '未知错误'));
+    closeDeleteModal();
+    return;
+  }
+
+  closeDeleteModal();
+  toast(`已删除模型，释放 ${res.freedText || '部分'} 空间`);
+  await loadModels();
+  await refreshEngineStatus();
 }
 
 /** 快捷键录制。 */
