@@ -12,6 +12,26 @@ leaves the device.
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
+[![Release](https://img.shields.io/github/v/release/liumengniu/LingoSnap?label=Download)](https://github.com/liumengniu/LingoSnap/releases/latest)
+
+---
+
+## Download a prebuilt installer
+
+Grab it from the **[Releases page](https://github.com/liumengniu/LingoSnap/releases/latest)**:
+
+| Platform | File | Notes |
+| --- | --- | --- |
+| Windows x64 | `LingoSnap-*-x64-setup.exe` | NSIS installer, custom install directory supported |
+| macOS Apple Silicon | `LingoSnap-*-arm64.dmg` | M-series chips |
+| macOS Intel | `LingoSnap-*-x64.dmg` | Intel Macs |
+| Linux x64 | `LingoSnap-*.AppImage` | No installation needed |
+
+> **Why is the installer 1.4GB?** It bundles the **1.1GB translation model** (Tencent Hy-MT2 1.8B,
+> Q4_K_M). Install it and it just works — no model download, no API key, works offline.
+>
+> macOS builds are unsigned: allow them via System Settings → Privacy & Security → "Open Anyway".
+
 ---
 
 ## Screenshots

@@ -11,6 +11,26 @@
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
+[![Release](https://img.shields.io/github/v/release/liumengniu/LingoSnap?label=下载)](https://github.com/liumengniu/LingoSnap/releases/latest)
+
+---
+
+## 下载安装包
+
+前往 **[Releases 页面](https://github.com/liumengniu/LingoSnap/releases/latest)** 下载：
+
+| 平台 | 文件 | 说明 |
+| --- | --- | --- |
+| Windows x64 | `LingoSnap-*-x64-setup.exe` | NSIS 安装程序，支持自定义安装目录 |
+| macOS Apple Silicon | `LingoSnap-*-arm64.dmg` | M 系列芯片 |
+| macOS Intel | `LingoSnap-*-x64.dmg` | Intel Mac |
+| Linux x64 | `LingoSnap-*.AppImage` | 免安装 |
+
+> **为什么安装包有 1.4GB？** 因为内置了 **1.1GB 的翻译模型**（腾讯混元 Hy-MT2 1.8B，
+> Q4_K_M 量化）。装完即用 —— 无需下载模型、无需配置 API Key、断网也能翻译。
+>
+> macOS 版本未签名，首次打开请在「系统设置 → 隐私与安全性」点击「仍要打开」。
+
 ---
 
 ## 界面预览

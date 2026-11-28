@@ -61,19 +61,40 @@ jobs:
       - name: Build app
         run: npm run build
 
-      - name: Publish to GitHub Release
+      - name: Package
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # 完全跳过 macOS 代码签名与公证
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
           CSC_LINK: ""
           CSC_KEY_PASSWORD: ""
-        run: npx electron-builder --config electron-builder.yml ${{ matrix.args }} --publish always
+        # 只打包不上传：4 个矩阵任务并发运行，若各自 --publish always
+        # 会同时抢占创建同一个 Release，容易冲突。
+        # 统一交给下面的 create-release 任务创建并上传。
+        run: npx electron-builder --config electron-builder.yml ${{ matrix.args }} --publish never
+
+      # 打包产物先作为 workflow artifact 暂存，
+      # 由 create-release 任务汇总后一次性发布到 Release。
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LingoSnap-${{ matrix.label }}
+          path: |
+            release/*.exe
+            release/*.dmg
+            release/*.zip
+            release/*.AppImage
+            release/*.deb
+            release/*.rpm
+          if-no-files-found: error
+          retention-days: 7
 
   create-release:
     name: Create Release
     needs: release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Download artifacts
         uses: actions/download-artifact@v4
@@ -81,7 +102,10 @@ jobs:
           path: artifacts
           merge-multiple: true
 
-      - name: Create draft release
+      - name: List artifacts
+        run: ls -lh artifacts
+
+      - name: Create release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
@@ -89,38 +113,52 @@ jobs:
           body: |
             ## LingoSnap ${{ github.event.inputs.tag || github.ref_name }}
 
-            开源划词翻译客户端 · 基于开源 AI 模型。
+            开源划词翻译客户端 · 基于开源 AI 模型 · 完全本地推理。
 
             ### 下载
-            | 平台 | 文件 |
-            | --- | --- |
-            | Windows x64 | `LingoSnap-*-x64-setup.exe` |
-            | macOS Apple Silicon | `LingoSnap-*-arm64.dmg` / `.zip` |
-            | macOS Intel | `LingoSnap-*-x64.dmg` / `.zip` |
-            | Linux | `LingoSnap-*.AppImage` |
+
+            | 平台 | 文件 | 说明 |
+            | --- | --- | --- |
+            | Windows x64 | `LingoSnap-*-x64-setup.exe` | NSIS 安装程序，支持自定义安装目录 |
+            | macOS Apple Silicon | `LingoSnap-*-arm64.dmg` | Apple Silicon (M 系列) |
+            | macOS Intel | `LingoSnap-*-x64.dmg` | Intel Mac |
+            | Linux x64 | `LingoSnap-*.AppImage` | 免安装 |
+
+            > macOS 同时提供 `.zip` 格式（解压后直接拖入「应用程序」）。
+
+            ### 为什么安装包这么大
+
+            内置了 **1.1 GB 的翻译模型**（腾讯混元 Hy-MT2 1.8B，Q4_K_M 量化），
+            装完即用 —— 无需下载模型、无需配置 API Key、断网也能翻译。
 
             ### macOS 安装提示
+
             macOS 版本**未进行代码签名与公证**。首次打开时：
             1. 右键点击 `.app` 或 `.dmg` → 选择「打开」
             2. 在弹出的对话框中点击「打开」
             3. 或在「系统设置 → 隐私与安全性」中点击「仍要打开」
 
             ### 使用
-            1. 安装后直接使用 —— 翻译模型已随安装包分发，无需下载、无需配置 API Key
+
+            1. 安装后直接使用 —— 翻译模型已随安装包分发
             2. 在任意应用中选中文字，按下 `Ctrl+Shift+D`（macOS 为 `Command+Shift+D`）
-            3. 译卡将弹出并显示译文
+            3. 译卡将弹出并逐字显示译文
 
             ### 隐私与成本
+
             - **完全离线**：所有翻译在用户本机通过 llama.cpp 运行，文本不会离开本机
             - **零成本**：不调用任何云端 API，无需 API Key，无用量计费
+            - **零存储**：不保存任何翻译记录，选中的文字只存在于内存中
             - 内置模型：[腾讯混元 Hy-MT2 1.8B](https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF)（Q4_K_M 量化）
-            - 可在设置页切换到更高精度的量化版本，或手动放入其他 GGUF 模型
+            - 可在设置页下载 [TranslateGemma 4B](https://huggingface.co/google/translategemma-4b-it)（支持 55 种语言）
 
             ### 硬件要求
+
             - 最低：4GB 内存 · 推荐：8GB 内存 · 磁盘：约 2GB 可用空间
             - 首次加载模型约需数秒，之后常驻内存即时响应
 
             ## License
+
             MIT
-          draft: true
+          fail_on_unmatched_files: true
           files: artifacts/*
